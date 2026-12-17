@@ -1,4 +1,4 @@
-import { CONFIG, ANIMS, SHEETS, LAYERS, initialState, step, applyDamage, hpFraction, newCombat, resolveHit, attackBox } from './logic.js';
+import { CONFIG, ANIMS, SHEETS, LAYERS, initialState, step, applyDamage, hpFraction, newCombat, resolveHit, attackBox, bleedDamage } from './logic.js';
 import { BossArena } from './boss/view.js';
 
 const W = CONFIG.width, H = CONFIG.height, WW = CONFIG.worldWidth, G = CONFIG.groundY;
@@ -390,6 +390,7 @@ export class MainScene extends Phaser.Scene {
       animDone: this.animDone,
       hurt,
       dead: this.hp <= 0,
+      slow: this.boss.fight?.slow, // mud (horsefly S7)
     });
     if (hurt && hurt.vy !== null) c.hurt = { ...hurt, vy: null }; // launch once, then gravity
     p.setVelocityX(next.vx);
@@ -411,6 +412,12 @@ export class MainScene extends Phaser.Scene {
     p.setAlpha(gt < c.iUntil && next.mode !== 'dead' ? (Math.floor(gt / 80) % 2 ? 0.35 : 1) : 1);
 
     this.boss.update(ms);
+    const bleed = this.hp > 0 ? bleedDamage({ ...this.combat, god: !!this.god }, gt, ms) : 0; // D-7 bleeding
+    if (bleed > 0) {
+      this.hp = Math.max(0, this.hp - bleed);
+      this.drawHp();
+      if (this.hp <= 0) this.events.emit('playerDead');
+    }
     this.shadow.setPosition(p.x, p.body.bottom).setAlpha(p.body.blocked.down ? 0.4 : 0);
     this.endFrame(gt);
   }
@@ -437,7 +444,7 @@ export class MainScene extends Phaser.Scene {
       cameraX: cam.scrollX,
       bounds: { min: this.physics.world.bounds.left, max: this.physics.world.bounds.right },
       hp: this.hp, hpShown: this.hpShown, hpFillW: this.hpFillW,
-      iframes: this.gt < this.combat.iUntil, hurt: this.state.mode === 'hurt', alpha: p.alpha,
+      iframes: this.gt < this.combat.iUntil, bleeding: this.gt < this.combat.bleedUntil, hurt: this.state.mode === 'hurt', alpha: p.alpha,
       swingId: this.swingId, spear: this.spear(), god: !!this.god, boss: this.boss.snapshot(),
       hud: { x: this.hud.x, y: this.hud.y, depth: this.hud.depth, scroll: this.hud.scrollFactorX },
       embers: this.embers.getAliveParticleCount(), bokeh: this.bokeh.getAliveParticleCount(),

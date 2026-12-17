@@ -84,7 +84,7 @@ export function endSkill(f, cancelled = false) {
   f.run = null;
   if (!cancelled) {
     const [a, c] = IDLE[f.phase];
-    f.idleUntil = f.t + f.rng.range(a, c) * (f.def.mods?.idleMul ?? 1);
+    f.idleUntil = f.t + (f.def.mods?.idleMin ? a : f.rng.range(a, c)) * (f.def.mods?.idleMul ?? 1);
     b.state = 'idle';
   }
 }
@@ -98,6 +98,7 @@ export function releaseHold(f, knock) {
 
 /** Send a hit to the knight through the scene's callback. Returns whether it landed. */
 export function hitPlayer(f, hit) {
+  if (hit.status?.kind === 'bleed' && f.def.mods?.bleedMs) hit = { ...hit, status: { ...hit.status, ms: f.def.mods.bleedMs } };
   const landed = f.hitPlayerFn ? f.hitPlayerFn(hit) : true;
   if (landed) emit(f, 'playerHit', { dmg: hit.dmg, sourceX: hit.sourceX });
   return landed;
@@ -142,7 +143,7 @@ export function startStagger(f) {
   b.state = 'stagger';
   b.until = f.t + f.def.stagger.ms;
   f.staggerDmg = 0;
-  if (b.air && !f.def.staggerHover) b.vy = 0;
+  if (b.air && !f.def.staggerHover) { b.vy = 0; if (f.def.flying) b.falling = true; } // flyers drop to the floor
   emit(f, 'stagger');
 }
 
@@ -157,6 +158,7 @@ function startTransform(f) {
   f.phase = phaseOf(b.hp, b.maxHp);
   hitPlayer(f, { dmg: 0, sourceX: b.x, ignoreIframes: true, noIframes: true, knock: { dist: 200, ms: 300 } });
   emit(f, 'transform', { threshold: thr, phase: f.phase });
+  if (f.def.mutations?.[thr]?.force) f.forced = f.def.mutations[thr].force;
   for (const p of f.def.passives ?? []) if (p.at === thr) PASSIVES[p.id]?.start?.(f, p);
 }
 
@@ -195,10 +197,15 @@ function runTimeline(f, dt) {
 }
 
 /** Between skills a walker faces the knight and closes in to mid range (def.walk = { speed, stopAt }). */
-function idleWalk(f) {
+function idleWalk(f, dt) {
   const b = f.boss, w = f.def.walk, dx = f.player.x - b.x;
   if (Math.abs(dx) > 8) b.facing = Math.sign(dx);
   if (Math.abs(dx) > (w.stopAt ?? 300)) b.vx = b.facing * spd(f, w.speed);
+  if (f.def.flying && !b.falling && b.state === 'idle') { // drift back to hover height
+    const v = spd(f, w.rise ?? 400) * dt / 1000, dy = f.def.hoverY - b.y;
+    b.y += Math.max(-v, Math.min(v, dy));
+    b.air = true;
+  }
 }
 
 function moveBoss(f, dt) {
@@ -313,6 +320,7 @@ function spearHits(f, spear, swingId) {
 export function tick(f, dt, input) {
   f.events = [];
   f.t += dt;
+  f.slow = null; // set by passives (mud) for the scene to slow the knight
   f.hitPlayerFn = input.hitPlayer;
   const moving = Math.abs(input.player.vx ?? 0) > 5 || !input.player.onGround;
   f.player = { ...input.player, still: moving ? 0 : f.player.still + dt };
@@ -329,6 +337,7 @@ export function tick(f, dt, input) {
     if (b.state === 'transform' && f.t >= b.until) { b.state = 'idle'; f.idleUntil = f.t + 200; }
     if (f.pending.length && (b.state === 'idle' || (b.state === 'skill' && inWindup(f)))) startTransform(f);
     for (const p of f.def.passives ?? []) if (f.done.includes(p.at) || p.at === undefined) PASSIVES[p.id]?.tick?.(f, p, dt);
+    for (const id in f.passives ?? {}) PASSIVES[id]?.tick?.(f, f.passives[id], dt); // started by a startPassive step
     if (b.state === 'idle' && f.t >= f.idleUntil && b.state !== 'dead') {
       const forced = f.forced; f.forced = null;
       const dist = Math.abs(f.player.x - b.x);
@@ -340,7 +349,7 @@ export function tick(f, dt, input) {
     }
     if (b.state === 'skill') runTimeline(f, dt);
     if (b.state === 'stagger' || b.state === 'transform' || b.state === 'idle') b.vx = 0;
-    if (b.state === 'idle' && f.def.walk) idleWalk(f);
+    if (b.state === 'idle' && f.def.walk) idleWalk(f, dt);
   }
   moveBoss(f, dt);
   updateEnts(f, dt);

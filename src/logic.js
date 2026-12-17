@@ -68,6 +68,13 @@ const BLOCK_MODES = new Set(['blockIn', 'blockHold']);
  * returns { mode, facing, vx, vy|null } — vy is null when the velocity should not change.
  */
 export function step(prev, input, env) {
+  const r = baseStep(prev, input, env);
+  const slow = env.slow; // mud (horsefly S7): { speed, jump } multipliers
+  if (!slow || r.mode === 'hurt' || r.mode === 'dead') return r;
+  return { ...r, vx: r.vx * slow.speed, vy: r.vy === CONFIG.jumpVelocity ? r.vy * slow.jump : r.vy };
+}
+
+function baseStep(prev, input, env) {
   if (env.dead) return { mode: 'dead', facing: prev.facing, vx: 0, vy: null };
   // Bị khống chế (D-5): input is ignored, the hit decides the velocity.
   if (env.hurt) return { mode: 'hurt', facing: prev.facing, vx: env.hurt.vx, vy: env.hurt.vy ?? null };
@@ -153,7 +160,17 @@ export function attackBox(x, bottom, facing, swingMs, prevMs = swingMs) {
 }
 
 /** Fresh combat state of the knight. */
-export const newCombat = () => ({ hp: CONFIG.maxHp, iUntil: 0, hurtUntil: 0, hurt: null, god: false });
+export const newCombat = () => ({ hp: CONFIG.maxHp, iUntil: 0, hurtUntil: 0, hurt: null, god: false, bleedUntil: 0, bleedDps: 0 });
+
+/** Bleeding (D-7): damage over time, refreshed (not stacked) by a new bleed. */
+export const BLEED = Object.freeze({ dps: 2, ms: 4000 });
+export function applyStatus(pc, status, now) {
+  if (status?.kind !== 'bleed') return pc;
+  return { ...pc, bleedUntil: Math.max(pc.bleedUntil ?? 0, now + (status.ms ?? BLEED.ms)), bleedDps: status.dps ?? BLEED.dps };
+}
+/** Bleed damage over dtMs ending at now. */
+export const bleedDamage = (pc, now, dtMs) =>
+  pc.god || !(now - dtMs < (pc.bleedUntil ?? 0)) ? 0 : (pc.bleedDps * Math.min(dtMs, pc.bleedUntil - (now - dtMs))) / 1000;
 
 /**
  * Apply one boss hit to the knight. pc: newCombat() + { x, facing, mode }.
@@ -166,7 +183,8 @@ export function resolveHit(pc, hit, now) {
   const side = Math.sign(hit.sourceX - pc.x);
   const blocked = pc.mode === 'blockHold' && !hit.unblockable && (side === 0 || side === pc.facing);
   const dmg = pc.god ? 0 : (blocked ? hit.dmg * CONFIG.blockDamageFactor : hit.dmg);
-  const next = { ...pc, hp: applyDamage(pc.hp, dmg, 'hit') };
+  let next = { ...pc, hp: applyDamage(pc.hp, dmg, 'hit') };
+  if (hit.status && !blocked) next = applyStatus(next, hit.status, now);
   if (!hit.noIframes) next.iUntil = now + COMBAT.iframesMs;
   if (hit.knock) {
     const k = blocked ? 0.5 : 1;
