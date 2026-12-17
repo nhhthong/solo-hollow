@@ -1,0 +1,21 @@
+{
+  "name": "ant-knight",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "vitest run tests/unit",
+    "test:e2e": "playwright test",
+    "test:all": "vitest run tests/unit && playwright test",
+    "serve": "node tests/e2e/server.mjs 4173"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "phaser": "3.80.1",
+    "pngjs": "^7.0.0",
+    "vitest": "^2.1.9"
+  },
+  "type": "module"
+}

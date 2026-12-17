@@ -1,0 +1,292 @@
+import { test, expect } from '@playwright/test';
+import { openGame, state, settle, hold, pixel, until, stickPush, stickRelease } from './helpers.js';
+
+test.describe('Ant Knight', () => {
+  let errors;
+  test.beforeEach(async ({ page }) => { ({ errors } = await openGame(page)); });
+  test.afterEach(() => expect(errors).toEqual([]));
+
+  test('loads, shows the canvas and starts idle on the ground', async ({ page }) => {
+    await expect(page.locator('#game canvas')).toBeVisible();
+    const s = await state(page);
+    expect(s).toMatchObject({ mode: 'idle', anim: 'idle', onGround: true, flipX: false });
+  });
+
+  test('loads all four parallax layers with the right scroll factors', async ({ page }) => {
+    const { layers } = await state(page);
+    expect(Object.keys(layers)).toEqual(['back', 'mid', 'floor', 'frame']);
+    expect(layers.back[0].factor).toBeLessThan(layers.mid[0].factor);
+    expect(layers.mid[0].factor).toBeLessThan(layers.floor[0].factor);
+    expect(layers.floor[0].factor).toBe(1);
+    expect(layers.frame[0].factor).toBe(0);
+    for (const k of Object.keys(layers)) expect(layers[k]).toHaveLength(1); // no repeated/mirrored art
+    const tex = await page.evaluate(() => ['back', 'mid', 'floor', 'frame'].map(k => window.__ak.game.textures.exists(k)));
+    expect(tex).toEqual([true, true, true, true]);
+  });
+
+  test('frame is drawn in front of the knight, floor behind', async ({ page }) => {
+    const s = await state(page);
+    const d = await page.evaluate(() => window.__ak.scene.player.depth);
+    expect(s.layers.frame[0].depth).toBeGreaterThan(d);
+    expect(s.layers.floor[0].depth).toBeLessThan(d);
+  });
+
+  test('camera follows the knight and layers scroll at different speeds', async ({ page }) => {
+    await page.evaluate(() => { const p = window.__ak.scene.player; p.body.reset(1500, 400); });
+    await until(page, s => s.cameraX > 200);
+    // On-screen offset of each layer = scrollX * factor (what Phaser draws).
+    const { cam, shifts } = await page.evaluate(() => {
+      const c = window.__ak.scene.cameras.main;
+      return { cam: c.scrollX, shifts: Object.fromEntries(Object.entries(window.__ak.scene.layers).map(([k, [img]]) => [k, c.scrollX * img.scrollFactorX])) };
+    });
+    expect(shifts.frame).toBe(0);
+    expect(shifts.back).toBeLessThan(shifts.mid);
+    expect(shifts.mid).toBeLessThan(shifts.floor);
+    expect(shifts.floor).toBeCloseTo(cam, 5);
+  });
+
+  test('no empty gaps: scene pixels are painted at the far right of the world', async ({ page }) => {
+    await page.evaluate(() => { const p = window.__ak.scene.player; p.body.reset(1540, 400); });
+    await until(page, s => Math.abs(s.cameraX - (1800 - 1440)) < 1, null, 15000);
+    const bg = [20, 17, 42]; // game background colour shows only where no layer covers
+    for (const [x, y] of [[720, 60], [1400, 200], [40, 400], [1430, 650], [720, 700]]) {
+      const c = await pixel(page, x, y);
+      expect(c).not.toEqual(bg);
+    }
+  });
+
+  test('arena has no floating ledges and is a compact width', async ({ page }) => {
+    const n = await page.evaluate(() => window.__ak.scene.physics.world.staticBodies.size);
+    expect(n).toBe(1); // only the floor
+    expect(await page.evaluate(() => window.__ak.scene.cameras.main.getBounds().width)).toBe(1800);
+  });
+
+  test('health bar: coral fill, full at start, drops on a hit with a trailing bar', async ({ page }) => {
+    let s = await state(page);
+    expect(s.hp).toBe(100);
+    expect(s.hpFillW).toBe(340);
+    expect(s.hud.scroll).toBe(0);                       // fixed to the screen
+    expect(s.hud.depth).toBeGreaterThan(s.layers.frame[0].depth); // above the frame art
+    const c = await pixel(page, 26 + 104 + 60, 22 + 30 + 18); // inside the bar, under the gloss
+    expect(c[0]).toBeGreaterThan(200);                  // coral: strong red,
+    expect(c[1]).toBeGreaterThan(80); expect(c[1]).toBeLessThan(170); // medium green,
+    expect(c[2]).toBeLessThan(120);                     // little blue
+    const text = await page.evaluate(() => window.__ak.scene.hudText.text);
+    expect(text).toBe('100 / 100');
+    await page.evaluate(() => window.__ak.scene.damage(40));
+    s = await state(page);
+    expect(s.hp).toBe(60);
+    expect(s.hpFillW).toBe(204);
+    expect(s.hpShown).toBeGreaterThan(60);              // trail still showing the lost HP
+    await until(page, s => s.hpShown === 60);
+  });
+
+  test('a raised shield cuts the damage', async ({ page }) => {
+    await page.keyboard.down('k');
+    await until(page, s => s.mode === 'blockHold');
+    const hp = await page.evaluate(() => window.__ak.scene.damage(50));
+    await page.keyboard.up('k');
+    expect(hp).toBe(90);
+  });
+
+  test('embers and bokeh drift with a changing wind', async ({ page }) => {
+    await until(page, s => s.embers > 5 && s.bokeh > 0);
+    const a = await state(page);
+    await page.waitForTimeout(1500);
+    const b = await state(page);
+    expect(b.wind).not.toBe(a.wind);
+    const pos = () => page.evaluate(() => { const ps = []; window.__ak.scene.embers.forEachAlive(p => ps.push([p.velocityX, p.velocityY])); return ps; });
+    const v = await pos();
+    expect(v.every(([, vy]) => vy < 20)).toBe(true);   // embers rise
+    expect(new Set(v.map(([vx]) => Math.round(vx))).size).toBeGreaterThan(3); // each its own drift
+  });
+
+
+  test('moves right with ArrowRight and D', async ({ page }) => {
+    const x0 = (await state(page)).x;
+    await page.keyboard.down('ArrowRight');
+    await until(page, (s, x0) => s.mode === 'run' && s.x > x0 + 20, x0);
+    await page.keyboard.up('ArrowRight');
+    const x1 = (await state(page)).x;
+    await page.keyboard.down('d');
+    await until(page, (s, x1) => s.x > x1 + 20, x1);
+    await page.keyboard.up('d');
+    await until(page, s => s.mode === 'idle');
+  });
+
+  test('moves left and faces left', async ({ page }) => {
+    const x0 = (await state(page)).x;
+    await page.keyboard.down('ArrowLeft');
+    await until(page, (s, x0) => s.x < x0 - 20, x0);
+    const s = await state(page);
+    await page.keyboard.up('ArrowLeft');
+    expect(s.flipX).toBe(true);
+  });
+
+  test('stays inside the world bounds', async ({ page }) => {
+    const { bounds } = await state(page);
+    expect(bounds).toEqual({ min: 200, max: 1560 });
+    await page.keyboard.down('ArrowLeft');
+    await until(page, s => s.bodyLeft <= 200.5);
+    await page.waitForTimeout(300);
+    expect((await state(page)).bodyLeft).toBeGreaterThanOrEqual(200);
+    await page.keyboard.up('ArrowLeft');
+    await page.evaluate(() => { const p = window.__ak.scene.player; p.body.reset(1540, 400); });
+    await page.keyboard.down('ArrowRight');
+    await until(page, s => s.bodyRight >= 1559.5);
+    await until(page, s => s.cameraX > 359, null, 15000); // camera settles at the world end
+    const s = await state(page);
+    expect(s.bodyRight).toBeLessThanOrEqual(1560);
+    // still in front of the frame: at least 150px from the right edge of the screen
+    expect(s.bodyRight - s.cameraX).toBeLessThanOrEqual(1440 - 240);
+    await page.keyboard.up('ArrowRight');
+  });
+
+
+  test('stands on the painted floor line', async ({ page }) => {
+    expect(Math.abs((await state(page)).bodyBottom - 595)).toBeLessThan(1);
+  });
+
+  test('jumps and lands', async ({ page }) => {
+    const y0 = (await state(page)).y;
+    await page.keyboard.down('ArrowUp');
+    await until(page, (s, y0) => !s.onGround && s.y < y0 - 30, y0);
+    await page.keyboard.up('ArrowUp');
+    await until(page, s => s.onGround);
+    await settle(page, 200);
+    const s = await state(page);
+    expect(Math.abs(s.y - y0)).toBeLessThan(2);
+    expect(s.mode).toBe('idle');
+  });
+
+  test('Space also jumps', async ({ page }) => {
+    await page.keyboard.down('Space');
+    await until(page, s => !s.onGround);
+    await page.keyboard.up('Space');
+  });
+
+
+  test('J attacks without changing the character scale (bug fix)', async ({ page }) => {
+    const before = await state(page);
+    await page.keyboard.press('j');
+    await until(page, s => s.mode === 'attack');
+    const sizes = [];
+    for (let i = 0; i < 6; i++) {
+      const s = await state(page);
+      if (s.mode === 'attack') sizes.push([s.scaleX, s.scaleY, s.displayHeight, s.texture]);
+      await page.waitForTimeout(40);
+    }
+    expect(sizes.length).toBeGreaterThan(0);
+    for (const [sx, sy, h, tex] of sizes) {
+      expect(tex).toBe('attack');
+      expect(sx).toBe(before.scaleX);
+      expect(sy).toBe(before.scaleY);
+      expect(h).toBe(before.displayHeight);
+    }
+    await until(page, s => s.mode === 'idle');
+  });
+
+  test('attack keeps the character on the ground (no jump or sink)', async ({ page }) => {
+    const y0 = (await state(page)).y;
+    await page.keyboard.press('j');
+    await until(page, s => s.mode === 'attack');
+    for (let i = 0; i < 5; i++) {
+      const s = await state(page);
+      expect(Math.abs(s.y - y0)).toBeLessThan(1);
+      await page.waitForTimeout(60);
+    }
+  });
+
+  test('holding K keeps the shield up and the knight still', async ({ page }) => {
+    await page.keyboard.down('ArrowRight');
+    await page.keyboard.down('k');
+    await until(page, s => s.mode === 'blockHold');
+    const a = await state(page);
+    expect(a.anim).toBe('blockHold');
+    expect(a.vx).toBe(0);
+    await page.waitForTimeout(800); // still held a long time later
+    const b = await state(page);
+    expect(b.mode).toBe('blockHold');
+    expect(b.frame).toBe(a.frame);
+    expect(b.x).toBe(a.x);
+    await page.keyboard.up('k');
+    await page.keyboard.up('ArrowRight');
+    await until(page, s => s.mode === 'blockOut' || s.mode === 'idle');
+    await until(page, s => s.mode === 'idle');
+  });
+
+  test('K does not block in the air', async ({ page }) => {
+    await page.keyboard.down('ArrowUp');
+    await until(page, s => !s.onGround);
+    await page.keyboard.up('ArrowUp');
+    await page.keyboard.down('k');
+    await page.waitForTimeout(100);
+    expect((await state(page)).mode).not.toMatch(/^block/);
+    await page.keyboard.up('k');
+  });
+});
+
+test.describe('touch controls (portrait)', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 420, height: 860 } });
+
+  test('shows the rotate hint', async ({ page }) => {
+    await openGame(page);
+    await expect(page.locator('#rotate')).toBeVisible();
+  });
+
+
+  test('virtual gamepad: stick moves and jumps, buttons attack and block', async ({ page }) => {
+    const { errors } = await openGame(page);
+    await expect(page.locator('#pad')).toBeVisible();
+    const x0 = (await state(page)).x;
+    const btn = id => page.locator(id);
+    await stickPush(page, 1, 0);                       // push the stick right
+    await until(page, (s, x0) => s.x > x0 + 20 && !s.flipX, x0);
+    await stickRelease(page);
+    await until(page, s => s.mode === 'idle');
+    const x1 = (await state(page)).x;
+    await stickPush(page, -1, 0);                      // and left
+    await until(page, (s, x1) => s.x < x1 - 20 && s.flipX, x1);
+    await stickRelease(page);
+    await stickPush(page, 0, -1);                      // up on the stick jumps
+    await until(page, s => !s.onGround);
+    await stickRelease(page);
+    await until(page, s => s.onGround);
+    await btn('#bU').dispatchEvent('pointerdown');     // jump button
+    await until(page, s => !s.onGround);
+    await btn('#bU').dispatchEvent('pointerup');
+    await until(page, s => s.onGround);
+
+    await btn('#bJ').dispatchEvent('pointerdown');
+    await until(page, s => s.mode === 'attack');
+    await btn('#bJ').dispatchEvent('pointerup');
+    await until(page, s => s.mode === 'idle');
+
+    await btn('#bK').dispatchEvent('pointerdown');
+    await until(page, s => s.mode === 'blockHold');
+    await btn('#bK').dispatchEvent('pointerup');
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('touch controls (landscape)', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 860, height: 412 } });
+
+  test('game fills the screen and the gamepad sits on top of it', async ({ page }) => {
+    const { errors } = await openGame(page);
+    await expect(page.locator('h1')).toBeHidden();
+    const g = await page.locator('#game').boundingBox();
+    expect(g.height).toBeGreaterThan(400);
+    for (const id of ['#stick', '#bK', '#bJ', '#bU']) {
+      const b = await page.locator(id).boundingBox();
+      expect(b.y + b.height).toBeLessThanOrEqual(412);      // inside the viewport
+      expect(b.y).toBeGreaterThanOrEqual(g.y);              // over the game
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width).toBeLessThanOrEqual(860);
+    }
+    const st = await page.locator('#stick').boundingBox(), bj = await page.locator('#bJ').boundingBox();
+    expect(st.x + st.width / 2).toBeLessThan(430);         // stick on the left half
+    expect(bj.x + bj.width / 2).toBeGreaterThan(430);      // actions on the right half
+    expect(errors).toEqual([]);
+  });
+});
