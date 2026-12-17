@@ -1,1 +1,14 @@
 # Notes (format: see workflow.md)
+D-1 | 2026-12-18 | decision | ask,bosses | Tài liệu boss ở documents/bosses/ (không phải docs/bosses/): user đã chọn đường dẫn này khi thêm PR #1; sửa prompt mẫu trong README. Rejected: dời sang docs/bosses/.
+D-2 | 2026-12-18 | decision | ask,bosses,glossary | “Pha” chỉ dùng cho dải máu P1–P4; windup/active/recovery gọi là “giai đoạn đòn”: README dùng “pha” cho cả hai. Rejected: giữ nghĩa kép.
+D-3 | 2026-12-18 | decision | ask,bosses,M0 | Khóa camera scrollX 180 khi đấu boss: arena 1360 px nhưng camera follow + deadzone làm một mép arena (tới 120 px) nằm ngoài khung 1440 px, boss đánh từ ngoài màn hình. Rejected: giữ follow; nới deadzone; zoom out.
+D-4 | 2026-12-18 | decision | ask,bosses | Radiant: sát thương boss cố định 40/đòn, hệ số 1.2 chỉ cho tốc độ và windup/recovery: README vừa nói nhân 1.2 vừa nói 40/đòn. Rejected: chỉ nhân 1.2; chết 1 đòn như HK.
+D-5 | 2026-12-18 | decision | ask,bosses,M0 | Thêm trạng thái “bị khống chế” (hurt: khóa điều khiển + vận tốc ép) vào logic.step trong M0: S2/S5/S6 beetle và grab các boss sau cần nó, M0 chỉ ghi knockback + i-frames. Rejected: xử lý riêng trong BossActor.
+D-6 | 2026-12-18 | decision | ask,bosses,M0 | Nhịp sát thương của grab bỏ qua i-frames, i-frames 900 ms tính từ lúc thả: nếu không, nhịp 2–3 của S6 beetle/S4 horsefly bị i-frames chặn. Rejected: rút i-frames; gộp grab thành 1 đòn.
+D-7 | 2026-12-18 | decision | ask,bosses | Hiệu ứng trạng thái người chơi (chảy máu, tê liệt, rối loạn) là danh sách `status` trong state của logic.step, làm cùng boss đầu tiên cần (horsefly), không thuộc M0. Rejected: làm hết trong M0.
+D-8 | 2026-12-18 | decision | ask,bosses,M0 | Đòn chém người chơi: PLAYER_HIT 10, hitbox 110×90 trước mặt, active 80 ms, đưa vào CONFIG trong M0: code hiện chưa có hitbox/sát thương cho J. Rejected: để mỗi boss tự định nghĩa.
+D-9 | 2026-12-18 | decision | ask,bosses | Kiến trúc boss data-driven + bossLogic thuần + ms Scene clock + RNG seed: xem docs/adr/0001-data-driven-boss-defs-and-pure-logic.md.
+D-10 | 2026-12-18 | decision | ask,bosses,M0 | Nhiều hitbox trúng cùng frame ⇒ chỉ đòn đầu tính, rồi i-frames: tránh cộng dồn mảnh vỏ + sóng chấn. Rejected: cộng dồn.
+D-11 | 2026-12-18 | decision | ask,bosses | Giữ giả định không có dash (né bằng chạy/nhảy/đỡ) cho cả 5 boss: mọi số né trong tài liệu dựa trên giả định này. Rejected: thêm dash trước khi làm boss.
+D-12 | 2026-12-18 | decision | ask,bosses,firefly | Bóng tối của firefly làm bằng lớp phủ tối có lỗ sáng (RenderTexture erase), không dùng Light2D: Light2D cần pipeline trên mọi sprite và repo đã thấy fps headless ~7. Rejected: Light2D. Cần đo lại khi làm boss 5.
+N-1 | 2026-12-18 | note | bosses,gotcha | Đã kiểm số trong README với src/logic.js: đỉnh nhảy 300 px, bay 1.0 s, ngang 340 px, body 72×168, cửa sổ nhảy qua S6 beetle 0.17–0.83 s đều đúng.
