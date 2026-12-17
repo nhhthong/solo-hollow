@@ -19,7 +19,7 @@ Mobile: virtual gamepad (analog stick: left/right, push up to jump; buttons: jum
 | mid.webp | 0.4 | 1728×864, one copy |
 | floor.webp | 1.0 | 2160×1080, gameplay plane, walk line y=595 |
 | frame.webp | 0 | fixed to camera, drawn over the knight |
-World is 1800 px wide (flat arena, no floating ledges), knight kept in x 200–1560. Back/mid layers are pre-blurred (depth of field, baked in assets/bg by the asset script, no runtime FX cost). Extra: 2 fog bands, wind-blown embers + foreground bokeh, lantern glow, vignette.
+World is 1800 px wide (flat arena, no floating ledges), knight walks the whole world (x 0–1800), up to the visible screen edges. Back/mid layers are pre-blurred (depth of field, baked in assets/bg by the asset script, no runtime FX cost). Extra: 2 fog bands, wind-blown embers + foreground bokeh, lantern glow, vignette.
 
 ## HUD
 

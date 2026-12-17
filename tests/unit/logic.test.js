@@ -174,11 +174,10 @@ describe('arena layout', () => {
     expect(CONFIG.worldWidth).toBeGreaterThan(CONFIG.width);
     expect(CONFIG.worldWidth).toBeLessThanOrEqual(CONFIG.width * 1.3);
   });
-  it('keeps the knight inside the world and clear of the frame corners at both ends', () => {
-    expect(CONFIG.playMinX).toBeGreaterThanOrEqual(180);
-    // at the far end the camera is scrolled by worldWidth - width
-    expect(CONFIG.playMaxX - (CONFIG.worldWidth - CONFIG.width)).toBeLessThanOrEqual(CONFIG.width - 240);
-    expect(CONFIG.playMaxX).toBeGreaterThan(CONFIG.playMinX + CONFIG.width / 2);
+  it('lets the knight walk up to the visible screen edge at both world ends', () => {
+    // the camera scrolls 0 .. worldWidth - width, so the screen edges at the ends are 0 and worldWidth
+    expect(CONFIG.playMinX).toBe(0);
+    expect(CONFIG.playMaxX).toBe(CONFIG.worldWidth);
   });
   it('the knight is big enough to read (at least 1/6 of the view height)', () => {
     expect(176 * CONFIG.scale).toBeGreaterThanOrEqual(CONFIG.height / 6);

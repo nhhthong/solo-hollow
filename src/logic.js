@@ -3,8 +3,8 @@ export const CONFIG = Object.freeze({
   width: 1440,          // view size, matches the 2:1 art at 50%
   height: 720,
   worldWidth: 1800,     // 1.25 screens: a compact arena, enough scroll for parallax
-  playMinX: 200,        // keep the knight clear of the frame's corner foliage
-  playMaxX: 1560,
+  playMinX: 0,          // walls = camera bounds, so the knight reaches the visible screen edges
+  playMaxX: 1800,
   groundY: 595,         // walking line on the foreground floor art
   gravity: 2400,
   runSpeed: 340,
