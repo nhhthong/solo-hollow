@@ -38,7 +38,7 @@ Thiết kế khớp với `src/logic.js` + `src/scene.js` hiện có:
 ### 1.1 Đơn vị
 - **Sát thương boss** tính theo HP người chơi (0–100).
 - **Máu boss** tính theo **nhát chém (N)**; 1 nhát = `PLAYER_HIT = 10` dmg. HP boss = N × 10.
-- **Thời gian** tính bằng **ms**, mỗi đòn gồm 3 pha: `windup` (báo hiệu) → `active` (có hitbox) → `recovery` (cửa sổ trừng phạt).
+- **Thời gian** tính bằng **ms**, mỗi đòn gồm 3 **giai đoạn** (không gọi là “pha”, xem `GLOSSARY.md`): `windup` (báo hiệu) → `active` (có hitbox) → `recovery` (cửa sổ trừng phạt).
 
 ### 1.2 Hệ thống pha (theo yêu cầu: mỗi 25% máu)
 
@@ -86,7 +86,7 @@ Ngoài thanh máu, mỗi boss có 1 tín hiệu thân thể đổi theo pha (NKG
 Windup tối thiểu: đòn nhanh ≥ **350 ms**, đòn nặng/toàn màn hình ≥ **700 ms**. Không đòn nào được bỏ qua báo hiệu, kể cả P4.
 
 ### 1.6 Độ khó
-`DIFFICULTY = { normal: 0.85, hard: 1.0 (mặc định), radiant: 1.2 }` nhân vào: tốc độ projectile, sát thương; chia vào windup/recovery. Radiant: mọi đòn trúng = 40 dmg (tương tự chế độ Radiant của HK: một đòn mất nhiều máu).
+`DIFFICULTY = { normal: 0.85, hard: 1.0 (mặc định), radiant: 1.2 }` nhân vào: tốc độ projectile, sát thương; chia vào windup/recovery. Radiant: sát thương mỗi đòn boss **cố định 40** (thay cho hệ số 1.2 ở sát thương; đỡ vẫn còn 20% = 8), hệ số 1.2 chỉ áp cho tốc độ và windup/recovery (D-4).
 
 ---
 
@@ -183,7 +183,9 @@ Chỉ bật khi URL có `?dev=1`; mọi phím dev gọi `addCapture` để khôn
 
 ### M0 — Nền tảng chiến đấu (bắt buộc trước mọi boss)
 1. Hitbox đòn chém người chơi (`J`): overlap zone trước mặt ~110×90 px, active 80 ms giữa animation `attack`, 1 lần trúng/1 đòn/1 mục tiêu.
-2. Knockback + i-frames người chơi khi trúng đòn: 900 ms bất tử, nhấp nháy.
+2. Knockback + i-frames người chơi khi trúng đòn: 900 ms bất tử, nhấp nháy. Trùng nhiều hitbox cùng frame ⇒ chỉ đòn đầu tính (D-10).
+2b. Trạng thái **bị khống chế** (`hurt` trong `logic.step`): khóa điều khiển N ms + vận tốc ép; dùng cho bị hất (S2 beetle), bị đẩy (S5), bị kẹp/ném (grab). Nhịp sát thương của grab bỏ qua i-frames; i-frames bắt đầu khi được thả (D-5, D-6).
+2c. Camera khóa `scrollX = 180` khi đấu boss để cả arena 200–1560 luôn nằm trong khung 1440 px (D-3).
 3. `src/boss/bossLogic.js` + `rng.js` + test: `phaseOf`, chọn đòn có trọng số + cooldown + chống lặp, đột biến 1 lần/ngưỡng, stagger.
 4. `BossActor` chạy `timeline` từ def; `Hitbox` pool; `placeholders.js`; `devtools.js`.
 5. HUD thanh máu boss (đáy màn hình) có vạch 75/50/25.
@@ -217,7 +219,7 @@ Chỉ bật khi URL có `?dev=1`; mọi phím dev gọi `addCapture` để khôn
 
 ### Prompt mẫu cho agent
 ```
-Đọc docs/bosses/README.md và docs/bosses/01-beetle-warlord.md.
+Đọc documents/bosses/README.md và documents/bosses/01-beetle-warlord.md.
 Làm M1 cho boss beetle: CHỈ greybox (hình khối, màu quy ước mục 1.5), không asset.
 Số liệu lấy đúng bảng trong file boss; mọi số đặt trong src/boss/defs/beetle.js.
 Viết unit test theo checklist M1. Mở 1 PR mỗi ticket theo docs/agents/workflow.md.
