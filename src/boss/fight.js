@@ -100,8 +100,11 @@ export function releaseHold(f, knock) {
 export function hitPlayer(f, hit) {
   if (hit.status?.kind === 'bleed' && f.def.mods?.bleedMs) hit = { ...hit, status: { ...hit.status, ms: f.def.mods.bleedMs } };
   if (!hit.status && hit.dmg > 0 && f.def.mods?.hitStatus) hit = { ...hit, status: f.def.mods.hitStatus }; // frog P4: poisoned blade
-  const landed = f.hitPlayerFn ? f.hitPlayerFn(hit) : true;
-  if (landed) emit(f, 'playerHit', { dmg: hit.dmg, sourceX: hit.sourceX });
+  const r = f.hitPlayerFn ? f.hitPlayerFn(hit) : true; // true or resolveHit's { applied, blocked }
+  const landed = r === true || !!r?.applied;
+  f.lastBlocked = landed && !!r?.blocked;
+  if (f.lastBlocked && f.run) f.run.blocked = true;
+  if (landed) emit(f, 'playerHit', { dmg: hit.dmg, sourceX: hit.sourceX, blocked: f.lastBlocked });
   return landed;
 }
 
@@ -145,8 +148,28 @@ export function startStagger(f) {
   b.kin = false;
   b.until = f.t + f.def.stagger.ms;
   f.staggerDmg = 0;
+  if (f.def.swarm) { startSwarm(f); return; }
   if (b.air && !f.def.staggerHover) { b.vy = 0; if (f.def.flying) b.falling = true; } // flyers drop to the floor
   emit(f, 'stagger');
+}
+
+/** Wasp stagger: the body breaks into a swarm; only the red-edged bee (proxy) takes the spear for the boss. */
+function startSwarm(f) {
+  const b = f.boss, sw = f.def.swarm, life = f.def.stagger.ms;
+  b.hidden = true; b.kin = true; b.vx = 0; b.vy = 0;
+  const real = Math.floor(f.rng() * sw.n);
+  for (let i = 0; i < sw.n; i++) {
+    spawn(f, { kind: 'bee', tag: 'swarm', ai: 'swarm', harmless: true, hp: 1, proxy: i === real, w: sw.size ?? 44, h: sw.size ?? 44,
+      x: b.x, y: b.y - b.h / 2, life, data: {} });
+  }
+  emit(f, 'swarm');
+}
+
+function endSwarm(f) {
+  const b = f.boss, a = f.arena, real = f.ents.find(e => e.proxy && !e.dead);
+  if (real) { b.x = Math.max(a.minX + b.w / 2, Math.min(a.maxX - b.w / 2, real.x)); b.y = Math.min(a.groundY, real.y + b.h / 2); }
+  for (const e of f.ents) if (e.tag === 'swarm') kill(f, e);
+  b.hidden = false; b.kin = false;
 }
 
 function startTransform(f) {
@@ -271,11 +294,12 @@ function hurtPlayer(f) {
     if (e.onTouch) { STEPS[e.onTouch]?.touch?.(f, e); continue; }
     const hit = {
       dmg: e.dmg, sourceX: e.sourceX ?? (e.attached ? b.x : e.x), unblockable: !!e.unblockable,
-      knock: e.knock, status: e.status, noIframes: !!e.grab || !!e.noIframes,
+      knock: e.knock, status: e.status, noIframes: !!e.grab || !!e.noIframes, ignoreIframes: !!e.ignoreIframes, clears: e.clears,
     };
     const landed = hitPlayer(f, hit);
     if (landed) {
       if (e.tickMs) e.lastTick = f.t;
+      if (e.ignoreIframes) e.harmless = true; // lands once (no i-frames to stop a second hit)
       if (f.run && e.attached) f.run.hit = true;
       if (e.grab) STEPS.grabStart.grab(f, e);
       if (e.onHit) STEPS[e.onHit]?.hit?.(f, e);
@@ -284,7 +308,8 @@ function hurtPlayer(f) {
     }
     if (e.dieOnHit && e.dieOnBlock) kill(f, e);
   }
-  const bodyHurts = f.def.contactDmg && !['dead', 'transform', 'intro'].includes(b.state) && !b.hidden && !b.noContact;
+  const attacking = f.ents.some(e => e.attached && !e.dead && e.dmg > 0); // an attack hitbox replaces body contact while it lasts
+  const bodyHurts = f.def.contactDmg && !['dead', 'transform', 'intro'].includes(b.state) && !b.hidden && !b.noContact && !attacking;
   if (bodyHurts && overlaps(bossRect(b), p)) {
     hitPlayer(f, { dmg: dmgOf(f, f.def.contactDmg), sourceX: b.x, status: f.def.mods?.contactStatus });
   }
@@ -304,6 +329,9 @@ function spearHits(f, spear, swingId) {
       const handler = f.run && f.def.skills[f.run.id] && f.run.onSpear;
       if (handler) STEPS[handler]?.spear?.(f);
       else damageBoss(f, PLAYER_HIT);
+      emit(f, 'spearHit', { target: 'boss' });
+    } else if (t.proxy) { // the real bee of a stagger swarm
+      damageBoss(f, PLAYER_HIT);
       emit(f, 'spearHit', { target: 'boss' });
     } else {
       t.hp -= 1;
@@ -333,6 +361,7 @@ export function tick(f, dt, input) {
   if (b.state !== 'dead') {
     if (b.state === 'intro' && f.t >= b.until) { b.state = 'idle'; f.idleUntil = f.t; }
     if (b.state === 'stagger' && f.t >= b.until) {
+      if (f.def.swarm) endSwarm(f);
       b.state = 'idle';
       f.forced = f.def.afterStagger ?? f.forced;
       f.idleUntil = f.t + 150;
@@ -374,6 +403,6 @@ export function snapshot(f) {
     hp: b.hp, maxHp: b.maxHp, x: b.x, y: b.y, w: b.pose?.w ?? b.w, h: b.pose?.h ?? b.h, facing: b.facing,
     tele: b.tele?.kind ?? null, dmgMul: b.dmgMul, hidden: b.hidden, flags: { ...b.flags },
     done: [...f.done], hold: f.hold ? { x: f.hold.x, y: f.hold.y } : null,
-    ents: f.ents.map(e => ({ id: e.id, kind: e.kind, tag: e.tag, x: e.x, y: e.y, w: e.w, h: e.h, live: isLive(e), hp: e.hp })),
+    ents: f.ents.map(e => ({ id: e.id, kind: e.kind, tag: e.tag, x: e.x, y: e.y, w: e.w, h: e.h, live: isLive(e), hp: e.hp, real: e.proxy || undefined })),
   };
 }

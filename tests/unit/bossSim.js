@@ -1,6 +1,6 @@
 // Headless knight for boss-fight tests: stands, pokes with the spear, optionally takes hits.
 import { createFight, tick, snapshot, startSkill as startSkillFn } from '../../src/boss/fight.js';
-import { newCombat, resolveHit, attackBox, CONFIG } from '../../src/logic.js';
+import { newCombat, resolveHit, attackBox, activeFx, CONFIG } from '../../src/logic.js';
 
 const W = CONFIG.body.width * CONFIG.scale, H = CONFIG.body.height * CONFIG.scale;
 
@@ -18,10 +18,10 @@ export function simulate(opts) {
   const dt = opts.dt ?? 16;
   const ctx = { x: opts.x ?? 500, pc: { ...newCombat(), god: !!opts.god }, events: [], swingId: 0, swingAt: -1e9, prevMs: 0, hits: [] };
   const hitPlayer = hit => {
-    const r = resolveHit({ ...ctx.pc, x: ctx.x, facing: Math.sign(f.boss.x - ctx.x) || 1, mode: opts.block ? 'blockHold' : 'idle' }, hit, f.t);
+    const r = resolveHit({ ...ctx.pc, x: ctx.x, facing: ctx.facing ?? (Math.sign(f.boss.x - ctx.x) || 1), mode: opts.block ? 'blockHold' : 'idle' }, hit, f.t);
     ctx.pc = r.pc;
     if (r.applied) ctx.hits.push({ t: f.t, ...hit, blocked: r.blocked, dmg: r.dmg });
-    return r.applied;
+    return r;
   };
   const end = f.t + (opts.ms ?? 120000);
   while (f.t < end) {
@@ -38,8 +38,9 @@ export function simulate(opts) {
       spear = attackBox(ctx.x, opts.spearBottom?.(f) ?? 595, facing, swingMs, ctx.prevMs);
       ctx.prevMs = swingMs;
     }
-    const player = { ...knightRect(ctx.x), facing, mode: opts.block ? 'blockHold' : 'idle', ...opts.knight?.(f, ctx) };
+    const player = { ...knightRect(ctx.x), facing, mode: opts.block ? 'blockHold' : 'idle', fx: activeFx(ctx.pc, f.t), ...opts.knight?.(f, ctx) };
     if (f.hold) Object.assign(player, knightRect(f.hold.x, f.hold.y));
+    ctx.facing = player.facing;
     const ev = tick(f, dt, { player, spear, swingId: ctx.swingId, hitPlayer });
     ctx.events.push(...ev.map(e => ({ t: f.t, ...e })));
     if (opts.until?.(f, ctx)) break;

@@ -160,11 +160,17 @@ export function attackBox(x, bottom, facing, swingMs, prevMs = swingMs) {
 }
 
 /** Fresh combat state of the knight. */
-export const newCombat = () => ({ hp: CONFIG.maxHp, iUntil: 0, hurtUntil: 0, hurt: null, god: false, dots: {} });
+export const newCombat = () => ({ hp: CONFIG.maxHp, iUntil: 0, hurtUntil: 0, hurt: null, god: false, dots: {}, fx: {} });
 
 /** Damage over time (D-7, D-22): bleed (horsefly) and poison (frog); a new one refreshes its kind, never stacks. */
 export const DOTS = Object.freeze({ bleed: { dps: 2, ms: 4000 }, poison: { dps: 3, ms: 4000 } });
+/** Timed effects without damage (wasp): blind (dark vignette), mark (needles home, soldiers come), numb (run −40%), confuse (left/right swapped). */
+export const FX = Object.freeze({ blind: 3000, mark: 6000, numb: 2000, confuse: 2500 });
 export function applyStatus(pc, status, now) {
+  if (FX[status?.kind]) {
+    const until = Math.max(pc.fx?.[status.kind] ?? 0, now + (status.ms ?? FX[status.kind]));
+    return { ...pc, fx: { ...pc.fx, [status.kind]: until } };
+  }
   const base = DOTS[status?.kind];
   if (!base) return pc;
   const cur = pc.dots?.[status.kind];
@@ -183,6 +189,14 @@ export function dotDamage(pc, now, dtMs) {
 }
 /** Kinds active at now (for the HUD and tests). */
 export const activeDots = (pc, now) => Object.keys(pc.dots ?? {}).filter(k => now < pc.dots[k].until);
+export const activeFx = (pc, now) => Object.keys(pc.fx ?? {}).filter(k => now < pc.fx[k]);
+/** Confusion swaps left and right (keyboard and touch stick alike). */
+export const confuseInput = (input, confused) => (confused ? { ...input, left: input.right, right: input.left } : input);
+/** Movement slow for the knight: mud (horsefly) and numb (wasp S7, run −40%) multiply. */
+export function knightSlow(mud, fx) {
+  if (!fx?.includes('numb')) return mud ?? undefined;
+  return { speed: (mud?.speed ?? 1) * 0.6, jump: mud?.jump ?? 1 };
+}
 
 /**
  * Apply one boss hit to the knight. pc: newCombat() + { x, facing, mode }.
@@ -197,6 +211,7 @@ export function resolveHit(pc, hit, now) {
   const dmg = pc.god ? 0 : (blocked ? hit.dmg * CONFIG.blockDamageFactor : hit.dmg);
   let next = { ...pc, hp: applyDamage(pc.hp, dmg, 'hit') };
   if (hit.status && !blocked) next = applyStatus(next, hit.status, now);
+  if (blocked && hit.clears && next.fx?.[hit.clears]) next = { ...next, fx: { ...next.fx, [hit.clears]: 0 } }; // wasp: block a needle to lose the mark
   if (!hit.noIframes) next.iUntil = now + COMBAT.iframesMs;
   if (hit.knock) {
     const k = blocked ? 0.5 : 1;

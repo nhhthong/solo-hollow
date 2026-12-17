@@ -167,8 +167,9 @@ test.describe('Ant Knight', () => {
 
   test('J attacks without changing the character scale (bug fix)', async ({ page }) => {
     const before = await state(page);
-    await page.keyboard.press('j');
+    await page.keyboard.down('j'); // held until seen: a press can fall between two slow frames
     await until(page, s => s.mode === 'attack');
+    await page.keyboard.up('j');
     const sizes = [];
     for (let i = 0; i < 6; i++) {
       const s = await state(page);
@@ -187,8 +188,9 @@ test.describe('Ant Knight', () => {
 
   test('attack keeps the character on the ground (no jump or sink)', async ({ page }) => {
     const y0 = (await state(page)).y;
-    await page.keyboard.press('j');
+    await page.keyboard.down('j'); // held until seen: a press can fall between two slow frames
     await until(page, s => s.mode === 'attack');
+    await page.keyboard.up('j');
     for (let i = 0; i < 5; i++) {
       const s = await state(page);
       expect(Math.abs(s.y - y0)).toBeLessThan(1);
