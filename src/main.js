@@ -1,5 +1,6 @@
 import { CONFIG, stickInput } from './logic.js';
 import { MainScene } from './scene.js';
+import { ROSTER } from './boss/defs/index.js';
 
 // L/R/SU come from the joystick, U/J/K from the action buttons.
 const touch = { L: false, R: false, SU: false, U: false, J: false, K: false };
@@ -40,7 +41,8 @@ if (stick && knob) {
 const hot = window.claude?.hot;
 
 function start(saved = {}) {
-  const scene = new MainScene(saved ?? {}, touch);
+  const dev = new URLSearchParams(location.search).has('dev');
+  const scene = new MainScene(saved ?? {}, touch, { dev, onReady: bossUi });
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
@@ -53,7 +55,34 @@ function start(saved = {}) {
   });
   // Test hook used by the e2e suite.
   window.__ak = { game, scene, touch, state: () => (scene.player ? scene.snapshot() : null) };
+  window.__boss = { arena: () => scene.boss, snapshot: () => scene.boss?.snapshot() ?? null,
+    start: (id, d) => scene.boss.start(id, d), stop: () => scene.boss.stop(), retry: () => scene.boss.retry() };
   hot?.snapshot(() => (scene.player ? { x: Math.round(scene.player.x), y: Math.round(scene.player.y), hp: scene.hp } : {}));
+}
+
+// Boss menu, result overlay (HTML so it also works over the touch pad).
+function bossUi(scene) {
+  const $ = id => document.getElementById(id);
+  const btn = $('bossBtn'), panel = $('panel'), list = $('bossList'), diff = $('diff'), result = $('result');
+  if (!btn) return;
+  const done = el => el.blur(); // keep Space/Enter for the game
+  const show = open => { panel.hidden = !open; btn.setAttribute('aria-expanded', String(open)); };
+  btn.onclick = () => { show(panel.hidden); $('leaveFight').hidden = !scene.boss?.active; done(btn); };
+  list.replaceChildren(...ROSTER.map(({ def }) => {
+    const b = document.createElement('button');
+    b.textContent = def.name; b.dataset.boss = def.id;
+    b.onclick = () => { scene.boss.start(def.id, diff.value); show(false); result.hidden = true; done(b); };
+    return b;
+  }));
+  $('leaveFight').onclick = e => { scene.boss.stop(); show(false); done(e.target); };
+  $('retry').onclick = e => { scene.boss.retry(); result.hidden = true; done(e.target); };
+  $('leave').onclick = e => { scene.boss.stop(); result.hidden = true; done(e.target); };
+  scene.events.on('bossResult', r => {
+    result.hidden = !r;
+    if (!r) return;
+    $('resTitle').textContent = r.kind === 'win' ? 'Chiến thắng' : 'Bại trận';
+    $('resSub').textContent = r.kind === 'win' ? `Đã hạ ${r.name}.` : `${r.name} đã hạ bạn.`;
+  });
 }
 
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});

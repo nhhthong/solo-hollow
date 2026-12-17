@@ -1,0 +1,224 @@
+// Phaser side of a boss fight: feeds the pure sim (fight.js) and draws it as greybox placeholder art.
+import { createFight, tick, snapshot, startSkill, damageBoss, ARENA, bossRect, entRect } from './fight.js';
+import { TELE_COLORS, THRESHOLDS } from './bossLogic.js';
+import { ROSTER, byId } from './defs/index.js';
+
+const DEPTH = { boss: 4.8, ents: 6, debug: 25, hud: 30 };
+const BAR = { w: 880, h: 16, y: 676 };
+const ENT_COLORS = { shot: 0xe8d6a0, rock: 0x8c7b6a, egg: 0xd8e8b0, minion: 0x9a8a6a, zone: 0xff9a2e, hitbox: 0xffffff };
+const dark = (c, k = 0.55) => ((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 255) * k) << 8) | ((c & 255) * k);
+
+export class BossArena {
+  constructor(scene, { dev = false } = {}) {
+    this.scene = scene;
+    this.dev = dev;
+    this.fight = null;
+    this.result = null;
+    this.debug = false;
+    this.timescale = 1;
+    this.flashUntil = 0;
+    this.g = scene.add.graphics().setDepth(DEPTH.boss);
+    this.ge = scene.add.graphics().setDepth(DEPTH.ents);
+    this.gd = scene.add.graphics().setDepth(DEPTH.debug);
+    this.hud = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH.hud).setVisible(false);
+    const font = { fontFamily: 'Georgia, "Times New Roman", serif', color: '#fff4ea', stroke: '#2a1010', strokeThickness: 5 };
+    this.nameText = scene.add.text(720, BAR.y - 22, '', { ...font, fontSize: '20px' })
+      .setOrigin(0.5, 1).setScrollFactor(0).setDepth(DEPTH.hud).setVisible(false);
+    this.banner = scene.add.text(720, 250, '', { ...font, fontSize: '54px', strokeThickness: 8 })
+      .setOrigin(0.5).setScrollFactor(0).setDepth(DEPTH.hud).setAlpha(0);
+    this.offset = null; // knight body bottom − sprite y, for pinning during a grab
+    scene.events.on('playerDead', () => this.finish('lose'));
+    if (dev) this.devKeys();
+  }
+
+  get active() { return !!this.fight; }
+
+  /** Start (or restart) a fight: lock the camera, move the walls to the view (D-13), reset the knight. */
+  start(id, difficulty = 'hard', seed = Date.now() % 100000) {
+    const def = byId(id);
+    if (!def) return false;
+    const sc = this.scene;
+    this.id = id; this.difficulty = difficulty;
+    this.fight = createFight(def, { seed, difficulty });
+    this.result = null;
+    sc.resetKnight(500);
+    const cam = sc.cameras.main;
+    cam.stopFollow();
+    cam.setScroll(ARENA.minX, 0);
+    sc.physics.world.setBounds(ARENA.minX, 0, ARENA.maxX - ARENA.minX, sc.scale.height);
+    this.hud.setVisible(true);
+    this.nameText.setText(def.name).setVisible(true);
+    this.banner.setText(def.name).setAlpha(1);
+    sc.tweens.add({ targets: this.banner, alpha: 0, delay: 900, duration: 700 });
+    sc.events.emit('bossStart', { id, difficulty });
+    return true;
+  }
+
+  /** Leave the fight and give the camera back. */
+  stop() {
+    const sc = this.scene;
+    this.fight = null; this.result = null;
+    this.g.clear(); this.ge.clear(); this.gd.clear(); this.hud.clear().setVisible(false);
+    this.nameText.setVisible(false); this.banner.setAlpha(0);
+    sc.physics.world.setBounds(sc.playBounds.min, 0, sc.playBounds.max - sc.playBounds.min, sc.scale.height);
+    sc.cameras.main.startFollow(sc.player, true, 0.09, 0.09);
+    if (sc.hp <= 0) sc.resetKnight(sc.player.x);
+    sc.events.emit('bossResult', null);
+  }
+
+  retry() { return this.start(this.id, this.difficulty); }
+
+  finish(kind) {
+    if (!this.fight || this.result) return;
+    this.result = kind;
+    this.scene.time.delayedCall(kind === 'win' ? 1500 : 1200, () => {
+      if (this.result === kind) this.scene.events.emit('bossResult', { kind, name: this.fight?.def.name });
+    });
+  }
+
+  get holding() { return !!this.fight?.hold; }
+
+  /** One frame, after the knight's step. dt: ms on the game clock. */
+  update(dt) {
+    const f = this.fight;
+    if (!f) return;
+    const sc = this.scene, p = sc.player, body = p.body;
+    if (this.result !== 'lose') {
+      const player = {
+        x: body.center.x, left: body.left, right: body.right, top: body.top, bottom: body.bottom,
+        vx: body.velocity.x, onGround: body.blocked.down, mode: sc.state.mode, facing: sc.state.facing,
+      };
+      const events = tick(f, dt, { player, spear: sc.spear(), swingId: sc.swingId, hitPlayer: hit => sc.hit(hit) });
+      for (const e of events) this.onEvent(e);
+      if (f.boss.state === 'dead') this.finish('win');
+      if (f.hold) {
+        this.offset ??= body.bottom - p.y;
+        body.reset(f.hold.x, f.hold.y - this.offset);
+      }
+    }
+    this.draw();
+  }
+
+  onEvent(e) {
+    const sc = this.scene;
+    if (e.type === 'bossHit') this.flashUntil = sc.gt + 70;
+    if (e.type === 'wallHit' || e.type === 'land') sc.cameras.main.shake(140, 0.004);
+    if (e.type === 'transform') sc.cameras.main.shake(400, 0.006);
+    if (e.type === 'dead') this.finish('win');
+  }
+
+  draw() {
+    const f = this.fight, sc = this.scene, s = snapshot(f), g = this.g, ge = this.ge;
+    g.clear(); ge.clear();
+    const look = f.def.look ?? {};
+    const color = look.color ?? 0x7a6a8a, accent = look.accent ?? 0xd0c0e0;
+    const flash = sc.gt < this.flashUntil || (s.state === 'transform' && Math.floor(sc.gt / 90) % 2);
+    const alpha = s.state === 'dead' ? Math.max(0, 1 - (f.t - (this.deadAt ??= f.t)) / 900) : s.hidden ? 0 : 1;
+    if (s.state !== 'dead') this.deadAt = null;
+    if (alpha > 0) {
+      const left = s.x - s.w / 2, top = s.y - s.h;
+      if (s.tele) g.lineStyle(8, TELE_COLORS[s.tele] ?? TELE_COLORS.normal, 0.9).strokeRoundedRect(left - 6, top - 6, s.w + 12, s.h + 12, 18);
+      g.fillStyle(flash ? 0xffffff : s.state === 'stagger' ? 0x6a6a72 : color, alpha).fillRoundedRect(left, top, s.w, s.h, 16);
+      g.fillStyle(dark(color), alpha).fillRoundedRect(left + 10, top + s.h * 0.55, s.w - 20, s.h * 0.4, 12);
+      const ex = s.x + s.facing * (s.w / 2 - 26), ey = top + s.h * 0.22;
+      g.fillStyle(accent, alpha).fillTriangle(ex, ey - 14, ex, ey + 14, ex + s.facing * 34, ey);
+      g.fillStyle(s.state === 'stagger' ? 0x888888 : 0xff5a3a, alpha).fillCircle(s.x + s.facing * (s.w / 2 - 44), ey, 7);
+      if (s.dmgMul > 1) g.lineStyle(3, 0x9ef0ff, 0.8).strokeRoundedRect(left, top, s.w, s.h, 16);
+      if (s.state === 'stagger') for (let i = 0; i < 3; i++) {
+        const a = sc.gt / 300 + (i * Math.PI * 2) / 3;
+        g.fillStyle(0xfff3a0, 1).fillCircle(s.x + Math.cos(a) * 40, top - 20 + Math.sin(a) * 8, 6);
+      }
+    }
+    for (const e of f.ents) {
+      if (e.attached && e.kind === 'hitbox') continue;
+      const c = e.look?.color ?? ENT_COLORS[e.kind] ?? 0xcccccc;
+      const r = entRect(e);
+      if (e.warn !== undefined && !e.armed) {
+        ge.fillStyle(TELE_COLORS.zone, 0.22).fillRect(r.left, r.top, e.w, e.h);
+        ge.lineStyle(2, TELE_COLORS.zone, 0.8).strokeRect(r.left, r.top, e.w, e.h);
+      } else {
+        ge.fillStyle(c, e.harmless ? 0.45 : 1).fillRoundedRect(r.left, r.top, e.w, e.h, Math.min(10, e.w / 3, e.h / 3));
+      }
+    }
+    this.drawBar(s);
+    this.drawDebug(s);
+  }
+
+  drawBar(s) {
+    const h = this.hud, x = 720 - BAR.w / 2, y = BAR.y;
+    h.clear();
+    h.fillStyle(0x0b0710, 0.85).fillRect(x - 4, y - 4, BAR.w + 8, BAR.h + 8);
+    h.lineStyle(2, 0xc79a63, 1).strokeRect(x - 4, y - 4, BAR.w + 8, BAR.h + 8);
+    h.fillStyle(0xb8263a, 1).fillRect(x, y, BAR.w * (s.hp / s.maxHp), BAR.h);
+    h.fillStyle(0xffffff, 0.18).fillRect(x, y, BAR.w * (s.hp / s.maxHp), BAR.h / 2);
+    for (const t of THRESHOLDS) {
+      const mx = x + (BAR.w * t) / 100;
+      h.lineStyle(2, s.done.includes(t) ? 0x5a4a3a : 0xffd8a0, 1).lineBetween(mx, y - 6, mx, y + BAR.h + 6);
+    }
+  }
+
+  drawDebug(s) {
+    const gd = this.gd;
+    gd.clear();
+    if (!this.debug) return;
+    const sc = this.scene, b = sc.player.body;
+    gd.lineStyle(2, 0x40ff80, 1).strokeRect(b.left, b.top, b.width, b.height);
+    const sp = sc.spear();
+    if (sp) gd.lineStyle(2, 0x40c0ff, 1).strokeRect(sp.left, sp.top, sp.right - sp.left, sp.bottom - sp.top);
+    const br = bossRect(this.fight.boss);
+    gd.lineStyle(2, 0xff4060, 1).strokeRect(br.left, br.top, br.right - br.left, br.bottom - br.top);
+    for (const e of this.fight.ents) {
+      const r = entRect(e);
+      gd.lineStyle(1, e.dmg ? 0xff4060 : 0xffffff, 1).strokeRect(r.left, r.top, e.w, e.h);
+    }
+  }
+
+  /** Dev tools (README §3), only with ?dev=1. */
+  devKeys() {
+    const kb = this.scene.input.keyboard;
+    const keyIdx = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN'];
+    for (const r of ROSTER) kb.on(`keydown-${r.devKey}`, () => this.start(r.def.id, this.difficulty ?? 'hard'));
+    keyIdx.forEach((k, i) => kb.on(`keydown-${k}`, ev => {
+      if (!this.fight) return;
+      if (ev.shiftKey) this.force(i);
+      else if (i < 4) this.setPhase(i + 1);
+    }));
+    kb.on('keydown-G', () => { this.scene.god = !this.scene.god; });
+    kb.on('keydown-H', () => { this.debug = !this.debug; });
+    kb.on('keydown-OPEN_BRACKET', () => this.setTimescale(this.timescale / 2));
+    kb.on('keydown-CLOSED_BRACKET', () => this.setTimescale(this.timescale * 2));
+    kb.on('keydown-R', () => { if (this.fight) this.retry(); });
+  }
+
+  setTimescale(v) {
+    this.timescale = Math.max(0.25, Math.min(2, v));
+    this.scene.physics.world.timeScale = 1 / this.timescale;
+    this.scene.anims.globalTimeScale = this.timescale;
+  }
+
+  /** Force the n-th skill (0-based, base skills then mutation skills). */
+  force(i) {
+    const f = this.fight;
+    const ids = [...new Set([...Object.keys(f.def.skills), ...Object.keys(f.def.extraSkills ?? {})])];
+    if (f.boss.state === 'intro') f.boss.state = 'idle';
+    return ids[i] ? startSkill(f, ids[i]) : false;
+  }
+
+  /** Jump down to the start of phase n (thresholds fire as usual). */
+  setPhase(n) {
+    const f = this.fight, b = f.boss;
+    const target = b.maxHp * [1, 0.75, 0.5, 0.25][n - 1] - (n > 1 ? 1 : 0);
+    if (target >= b.hp) return;
+    if (b.state === 'intro') b.state = 'idle';
+    b.invulnUntil = 0;
+    if (b.state === 'transform') b.state = 'idle';
+    damageBoss(f, b.hp - target, { raw: true });
+  }
+
+  /** Test hook: damage the boss directly. */
+  hurt(amount) { return this.fight ? damageBoss(this.fight, amount, { raw: true }) : 0; }
+
+  snapshot() {
+    return this.fight ? { ...snapshot(this.fight), result: this.result, difficulty: this.difficulty, debug: this.debug, timescale: this.timescale } : null;
+  }
+}

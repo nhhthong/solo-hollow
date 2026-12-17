@@ -26,6 +26,12 @@ World is 1800 px wide (flat arena, no floating ledges), knight walks the whole w
 Health bar (src/scene.js buildHud): coral #FF7F50 fill with etched runes, bronze frame, rune emblem, engraved rune band, pale trail showing recent damage. `scene.damage(n)` / `scene.heal(n)`; a raised shield (blockHold) takes 20%.
 Tune in `src/logic.js` (`LAYERS`, `PLATFORMS`, `CONFIG`).
 
+## Boss fights
+
+**Boss** button (top right) picks a boss and difficulty (Thường / Khó / Rực rỡ). In a fight the camera locks (scrollX 180) and the walls move to the view (arena x 180–1620); a bottom bar shows the boss HP with 75/50/25 marks. Rules and roster: `documents/bosses/`.
+Code: pure sim in `src/boss/` (`bossLogic.js`, `fight.js`, `steps.js`, defs in `src/boss/defs/`), Phaser view in `src/boss/view.js`. Art is greybox placeholder drawn in code.
+Dev tools with `?dev=1`: T/Y/U/I/O/P spawn the dummy / bosses 1–5, 1–4 jump to a phase, Shift+1..7 force a skill, G god mode, H hitboxes, `[` `]` timescale, R restart. `window.__boss.snapshot()` returns the fight state.
+
 ## Claude Code skills
 
 `.claude/skills/` holds a standalone copy of the 37 skills from [nhhthong/skills](https://github.com/nhhthong/skills) (see `.claude/skills/SOURCE.md` for the commit). Claude Code loads them as project skills, invoked as `/<skill-name>` (e.g. `/setup-repo`, `/implement-ticket`). To update, copy `skills/*` from a newer checkout over this folder.

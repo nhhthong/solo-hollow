@@ -6,13 +6,13 @@ const phaserJs = readFileSync(require.resolve('phaser/dist/phaser.min.js'));
 
 // Serve Phaser from node_modules (same version as the CDN) and drop web fonts,
 // so tests run offline and deterministically.
-export async function openGame(page) {
+export async function openGame(page, query = '') {
   await page.route('https://cdnjs.cloudflare.com/ajax/libs/phaser/**', r =>
     r.fulfill({ status: 200, contentType: 'text/javascript', body: phaserJs }));
   await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto('/index.html');
+  await page.goto('/index.html' + query);
   await page.waitForFunction(() => window.__ak?.state()?.onGround === true, null, { timeout: 15_000 });
   await page.locator('#game canvas').click(); // focus for keyboard
   await settle(page);

@@ -35,6 +35,19 @@ kbd{background:var(--key);border-radius:6px;padding:1px 7px;font:inherit;font-si
 #bJ{right:0;bottom:30px;width:84px;height:84px;background:radial-gradient(circle at 40% 30%,#ffa27e,#ff7f50 50%,#9e3520)!important;border-color:#ffd2bd!important}
 #bU{right:92px;bottom:0;width:66px;height:66px}
 #bK{right:72px;bottom:96px;width:62px;height:62px}
+#ui{position:absolute;inset:0;pointer-events:none;font-family:Fredoka,system-ui,sans-serif}
+#ui button,#ui select{pointer-events:auto;font:600 15px Fredoka,sans-serif;color:#fff4ea;background:#1b1426e6;border:1px solid #c79a6399;border-radius:10px;padding:6px 14px;cursor:pointer}
+#ui button:hover{border-color:#ffd2bd}
+#bossBtn{position:absolute;top:12px;right:12px}
+#panel,#result{position:absolute;pointer-events:auto;background:#120c1cf0;border:1px solid #c79a63aa;border-radius:14px;padding:14px 18px;box-shadow:0 10px 40px #000c}
+#panel{top:56px;right:12px;width:min(280px,80%);display:flex;flex-direction:column;gap:8px}
+#panel h2,#result h2{margin:0 0 4px;font-size:20px}
+#bossList{display:flex;flex-direction:column;gap:6px}
+#panel label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15px}
+#result{left:50%;top:40%;transform:translate(-50%,-50%);text-align:center;min-width:260px}
+#result p{margin:0 0 12px}
+#result div{display:flex;gap:10px;justify-content:center}
+#ui [hidden]{display:none!important}
 #rotate{display:none;font-size:14px;margin-top:12px}
 @media (pointer:coarse){#pad{display:flex}}
 @media (pointer:coarse) and (orientation:portrait){#rotate{display:block}}
@@ -52,9 +65,19 @@ kbd{background:var(--key);border-radius:6px;padding:1px 7px;font:inherit;font-si
 </head>
 <body>
 <h1>Ant Knight</h1>
-<p><kbd>←</kbd><kbd>→</kbd> di chuyển · <kbd>↑</kbd>/<kbd>Space</kbd> nhảy · <kbd>J</kbd> đâm · giữ <kbd>K</kbd> để đỡ khiên</p>
+<p><kbd>←</kbd><kbd>→</kbd> di chuyển · <kbd>↑</kbd>/<kbd>Space</kbd> nhảy · <kbd>J</kbd> đâm · giữ <kbd>K</kbd> để đỡ khiên · nút <b>Boss</b> để vào trận</p>
 <div id="stage">
   <div id="game"></div>
+  <div id="ui">
+    <button id="bossBtn" aria-expanded="false">Boss</button>
+    <div id="panel" hidden>
+      <h2>Chọn boss</h2>
+      <div id="bossList"></div>
+      <label>Độ khó <select id="diff"><option value="normal">Thường</option><option value="hard" selected>Khó</option><option value="radiant">Rực rỡ</option></select></label>
+      <button id="leaveFight" hidden>Rời trận</button>
+    </div>
+    <div id="result" hidden role="dialog"><h2 id="resTitle"></h2><p id="resSub"></p><div><button id="retry">Đấu lại</button><button id="leave">Thoát</button></div></div>
+  </div>
   <div id="pad">
     <div id="stick" aria-label="Cần điều khiển"><div id="knob"></div></div>
     <div id="btns">

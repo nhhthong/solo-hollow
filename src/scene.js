@@ -1,4 +1,5 @@
 import { CONFIG, ANIMS, SHEETS, LAYERS, initialState, step, applyDamage, hpFraction, newCombat, resolveHit, attackBox } from './logic.js';
+import { BossArena } from './boss/view.js';
 
 const W = CONFIG.width, H = CONFIG.height, WW = CONFIG.worldWidth, G = CONFIG.groundY;
 const D = { fogFar: 1, fogNear: 4.5, player: 5, embers: 7, bokeh: 19, frame: 20, glow: 21, vignette: 22, hud: 30 };
@@ -39,10 +40,11 @@ function barPath(ctx, x, y, w, h) {
 export const HUD = Object.freeze({ x: 26, y: 22, w: 470, h: 104, barX: 104, barY: 30, barW: 340, barH: 30 });
 
 export class MainScene extends Phaser.Scene {
-  constructor(saved = {}, touch = {}) {
+  constructor(saved = {}, touch = {}, opts = {}) {
     super('main');
     this.saved = saved;
     this.touch = touch;
+    this.opts = opts;
   }
 
   preload() {
@@ -53,6 +55,7 @@ export class MainScene extends Phaser.Scene {
   }
 
   create() {
+    this.playBounds = { min: CONFIG.playMinX, max: CONFIG.playMaxX };
     this.physics.world.setBounds(CONFIG.playMinX, 0, CONFIG.playMaxX - CONFIG.playMinX, H);
     this.makeTextures();
     this.buildParallax();
@@ -100,9 +103,12 @@ export class MainScene extends Phaser.Scene {
     this.swingPrevMs = 0;
     this.buildHud();
 
+    this.boss = new BossArena(this, { dev: !!this.opts.dev });
+
     this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,UP,SPACE,A,D,W,J,K');
     this.input.keyboard.addCapture('LEFT,RIGHT,UP,SPACE');
     this.touchAttackWas = false;
+    this.opts.onReady?.(this);
   }
 
   makeTextures() {
@@ -323,6 +329,19 @@ export class MainScene extends Phaser.Scene {
     return attackBox(p.x, p.body.bottom, this.state.facing, ms, this.swingPrevMs);
   }
 
+  /** Full HP, no i-frames, standing at x (fight start and retry). */
+  resetKnight(x) {
+    const p = this.player;
+    this.hp = this.hpShown = CONFIG.maxHp;
+    this.combat = newCombat();
+    this.state = initialState();
+    p.body.reset(x, p.y);
+    p.setAngle(0).setAlpha(1).clearTint().setFlipX(false);
+    this.animDone = false;
+    p.play('idle');
+    this.drawHp();
+  }
+
   heal(amount) {
     this.hp = Math.min(CONFIG.maxHp, this.hp + amount);
     this.hpShown = Math.max(this.hpShown, this.hp);
@@ -362,8 +381,9 @@ export class MainScene extends Phaser.Scene {
     const p = this.player;
     const prev = this.state;
     const c = this.combat;
-    const gt = this.gt += delta;
-    const hurt = gt < c.hurtUntil ? c.hurt : null;
+    const ms = delta * this.boss.timescale; // dev timescale ([ ]) also scales physics and anims
+    const gt = this.gt += ms;
+    const hurt = this.boss.holding ? { vx: 0, vy: null } : gt < c.hurtUntil ? c.hurt : null;
     const next = step(prev, this.readInput(), {
       onGround: p.body.blocked.down,
       vy: p.body.velocity.y,
@@ -390,6 +410,7 @@ export class MainScene extends Phaser.Scene {
     p.setAngle(next.mode === 'dead' ? -90 * next.facing : 0);
     p.setAlpha(gt < c.iUntil && next.mode !== 'dead' ? (Math.floor(gt / 80) % 2 ? 0.35 : 1) : 1);
 
+    this.boss.update(ms);
     this.shadow.setPosition(p.x, p.body.bottom).setAlpha(p.body.blocked.down ? 0.4 : 0);
     this.endFrame(gt);
   }
@@ -417,7 +438,7 @@ export class MainScene extends Phaser.Scene {
       bounds: { min: this.physics.world.bounds.left, max: this.physics.world.bounds.right },
       hp: this.hp, hpShown: this.hpShown, hpFillW: this.hpFillW,
       iframes: this.gt < this.combat.iUntil, hurt: this.state.mode === 'hurt', alpha: p.alpha,
-      swingId: this.swingId, spear: this.spear(),
+      swingId: this.swingId, spear: this.spear(), god: !!this.god, boss: this.boss.snapshot(),
       hud: { x: this.hud.x, y: this.hud.y, depth: this.hud.depth, scroll: this.hud.scrollFactorX },
       embers: this.embers.getAliveParticleCount(), bokeh: this.bokeh.getAliveParticleCount(),
       wind: this.wind,
