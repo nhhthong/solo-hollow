@@ -47,7 +47,7 @@ export const recoverMs = (f, ms) => (ms / f.diff.speed) * recoveryMul(f.phase);
 
 export function spawn(f, e) {
   const ent = { id: f.nextId++, x: 0, y: 0, w: 40, h: 40, vx: 0, vy: 0, ay: 0, age: 0, dmg: 0, born: f.t, ...e };
-  if (ent.dmg) ent.dmg = dmgOf(f, ent.dmg);
+  if (ent.dmg) ent.dmg = dmgOf(f, ent.dmg * (f.run?.dmgMul ?? 1)); // skill dmgMul (e.g. a mutation nerf)
   f.ents.push(ent);
   return ent;
 }
@@ -67,8 +67,9 @@ export function startSkill(f, id) {
   if (!skill) return false;
   endSkill(f, true);
   f.ai = noteUsed({ skills: { ...f.def.skills, [id]: skill } }, f.ai, id, f.t);
-  f.run = { id, stack: [{ steps: skill.timeline, i: 0, st: null }], hit: false, vars: {} };
+  f.run = { id, stack: [{ steps: skill.timeline, i: 0, st: null }], hit: false, vars: {}, dmgMul: skill.dmgMul ?? 1 };
   f.boss.state = 'skill';
+  f.boss.vx = 0;
   emit(f, 'skill', { id });
   return true;
 }
@@ -91,7 +92,7 @@ export function endSkill(f, cancelled = false) {
 export function releaseHold(f, knock) {
   const h = f.hold;
   f.hold = null;
-  if (h && knock) hitPlayer(f, { dmg: knock.dmg ?? 0, sourceX: f.boss.x, ignoreIframes: true, knock: knock.knock ?? knock });
+  if (h && knock) hitPlayer(f, { dmg: knock.dmg ?? 0, sourceX: knock.sourceX ?? f.boss.x, ignoreIframes: true, knock: knock.knock ?? knock });
   else if (h) hitPlayer(f, { dmg: 0, sourceX: f.boss.x, ignoreIframes: true }); // i-frames start on release (D-6)
 }
 
@@ -193,6 +194,13 @@ function runTimeline(f, dt) {
   }
 }
 
+/** Between skills a walker faces the knight and closes in to mid range (def.walk = { speed, stopAt }). */
+function idleWalk(f) {
+  const b = f.boss, w = f.def.walk, dx = f.player.x - b.x;
+  if (Math.abs(dx) > 8) b.facing = Math.sign(dx);
+  if (Math.abs(dx) > (w.stopAt ?? 300)) b.vx = b.facing * spd(f, w.speed);
+}
+
 function moveBoss(f, dt) {
   const b = f.boss, a = f.arena, s = dt / 1000;
   if (b.state === 'dead') return;
@@ -218,15 +226,16 @@ function updateEnts(f, dt) {
     if (e.dead) continue;
     const fresh = e.born === f.t; // spawned this frame: no time has passed for it yet
     e.age = f.t - e.born;
-    if (e.ai && !fresh) STEPS[e.ai]?.ent?.(f, e, dt);
+    const waiting = e.warn !== undefined && !e.armed; // a warned entity holds still until it arms
+    if (e.ai && !fresh && !waiting) STEPS[e.ai]?.ent?.(f, e, dt);
     if (e.attached) placeAttached(f, e);
-    else if (!fresh) {
+    else if (!fresh && !waiting) {
       e.vy += (e.ay ?? 0) * s;
       e.x += e.vx * s;
       e.y += e.vy * s;
     }
     if (e.warn !== undefined && e.age >= e.warn && !e.armed) { e.armed = true; e.activeAt = e.age; }
-    if (e.life !== undefined && e.age >= e.life) kill(f, e);
+    if (e.life !== undefined && e.age >= e.life) { kill(f, e); if (e.onExpire) STEPS[e.onExpire]?.expire?.(f, e); }
     if (e.wall && (e.x - e.w / 2 <= a.minX || e.x + e.w / 2 >= a.maxX)) {
       if (e.wall === 'die') kill(f, e);
       else if (e.wall === 'stop') { e.vx = 0; e.x = Math.max(a.minX + e.w / 2, Math.min(a.maxX - e.w / 2, e.x)); }
@@ -252,7 +261,7 @@ function hurtPlayer(f) {
     if (e.onTouch) { STEPS[e.onTouch]?.touch?.(f, e); continue; }
     const hit = {
       dmg: e.dmg, sourceX: e.sourceX ?? (e.attached ? b.x : e.x), unblockable: !!e.unblockable,
-      knock: e.knock, status: e.status, noIframes: !!e.grab,
+      knock: e.knock, status: e.status, noIframes: !!e.grab || !!e.noIframes,
     };
     const landed = hitPlayer(f, hit);
     if (landed) {
@@ -331,6 +340,7 @@ export function tick(f, dt, input) {
     }
     if (b.state === 'skill') runTimeline(f, dt);
     if (b.state === 'stagger' || b.state === 'transform' || b.state === 'idle') b.vx = 0;
+    if (b.state === 'idle' && f.def.walk) idleWalk(f);
   }
   moveBoss(f, dt);
   updateEnts(f, dt);

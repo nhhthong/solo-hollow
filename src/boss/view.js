@@ -111,7 +111,7 @@ export class BossArena {
     const f = this.fight, sc = this.scene, s = snapshot(f), g = this.g, ge = this.ge;
     g.clear(); ge.clear();
     const look = f.def.look ?? {};
-    const color = look.color ?? 0x7a6a8a, accent = look.accent ?? 0xd0c0e0;
+    const color = look.phaseColors?.[s.phase - 1] ?? look.color ?? 0x7a6a8a, accent = look.accent ?? 0xd0c0e0;
     const flash = sc.gt < this.flashUntil || (s.state === 'transform' && Math.floor(sc.gt / 90) % 2);
     const alpha = s.state === 'dead' ? Math.max(0, 1 - (f.t - (this.deadAt ??= f.t)) / 900) : s.hidden ? 0 : 1;
     if (s.state !== 'dead') this.deadAt = null;
@@ -133,7 +133,17 @@ export class BossArena {
       if (e.attached && e.kind === 'hitbox') continue;
       const c = e.look?.color ?? ENT_COLORS[e.kind] ?? 0xcccccc;
       const r = entRect(e);
-      if (e.warn !== undefined && !e.armed) {
+      if (e.attached) { ge.fillStyle(c, 0.18).fillRect(r.left, r.top, e.w, e.h); continue; } // effect area (e.g. a sound cone)
+      if (e.kind === 'zone') { // ground marker; takes the boss's telegraph colour while it winds up off screen
+        ge.fillStyle(s.tele ? TELE_COLORS[s.tele] : TELE_COLORS.zone, s.tele ? 0.75 : 0.4).fillEllipse(e.x, e.y, e.w, e.h);
+        continue;
+      }
+      if (e.warn !== undefined && !e.armed && e.marker === 'floor') {
+        const fy = f.arena.groundY;
+        ge.fillStyle(TELE_COLORS.zone, 0.12).fillRect(r.left, r.top, e.w, fy - r.top);
+        ge.fillStyle(TELE_COLORS.zone, 0.5).fillRect(r.left, fy - 10, e.w, 10);
+      }
+      if (e.warn !== undefined && !e.armed && e.marker !== 'floor') {
         ge.fillStyle(TELE_COLORS.zone, 0.22).fillRect(r.left, r.top, e.w, e.h);
         ge.lineStyle(2, TELE_COLORS.zone, 0.8).strokeRect(r.left, r.top, e.w, e.h);
       } else {

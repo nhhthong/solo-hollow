@@ -37,7 +37,7 @@ export function resolveY(f, s) {
 /** Entity fields shared by attached hitboxes and spawns. */
 function hurtFields(f, s) {
   return {
-    dmg: s.dmg ?? 0, unblockable: s.unblockable, knock: s.knock, grab: s.grab, status: s.status,
+    dmg: s.dmg ?? 0, unblockable: s.unblockable, knock: s.knock, grab: s.grab, status: s.status, noIframes: s.noIframes,
     onHit: s.onHit, dieOnHit: s.dieOnHit, kind: s.kind ?? 'hitbox', tag: s.tag, look: s.look,
   };
 }
@@ -65,6 +65,7 @@ export function spawnSpec(f, s) {
         life: s.life, warn: s.warn, wall: s.wall, floor: s.floor, hp: s.hp, minion: s.minion,
         ai: s.ai, onLand: s.onLand, onBreak: s.onBreak, onTouch: s.onTouch, harmless: s.harmless,
         persistent: s.persistent, dir: d, data: { ...s.data }, skillOnly: s.skillOnly, sourceX: s.sourceX,
+        marker: s.marker, onExpire: s.onExpire,
       });
       if (s.aim) aimAt(f, e, s.aim === true ? 0 : s.aim);
       out.push(e);
@@ -169,13 +170,57 @@ export const STEPS = {
   if: {
     update(f, s, st) { if (st.did) return true; st.did = true; return { push: (check(f, s.cond) ? s.then : s.else) ?? [] }; },
   },
+  /** Hide the boss (off screen): no body, no contact, spear passes. */
+  hide: { start(f, s) { f.boss.hidden = s.value ?? true; } },
+  /** Start a skill next instead of rolling one (combos); cond like 'if'. */
+  next: { start(f, s) { if (!s.cond || check(f, s.cond)) f.forced = s.skill; } },
+  /** Stop the AI of tagged entities (e.g. a tracking shadow locks). */
+  stopAi: { start(f, s) { for (const e of f.ents) if (e.tag === s.tag) { e.ai = null; e.vx = 0; } } },
+  killTag: { start(f, s) { for (const e of f.ents) if (e.tag === s.tag) kill(f, e); } },
+  /** Put the boss above a tagged entity (or the knight). */
+  warpTo: {
+    start(f, s) {
+      const e = f.ents.find(x => x.tag === s.tag && !x.dead);
+      const b = f.boss, a = f.arena, half = b.w / 2;
+      b.x = Math.max(a.minX + half, Math.min(a.maxX - half, e ? e.x : f.player.x));
+    },
+  },
+  /** Drop from height px above the floor with vy, carrying a hitbox until it lands. */
+  fall: {
+    start(f, s, st) {
+      const b = f.boss;
+      b.y = f.arena.groundY - s.height; b.vy = s.vy ?? 0; b.air = true; b.falling = true;
+      if (s.hit) st.box = attachHit(f, s.hit);
+    },
+    update(f) { return !f.boss.air; },
+    end(f, s, st) { if (st.box) kill(f, st.box); emit(f, 'slam', { x: f.boss.x }); },
+  },
+  /** Entity AI: slide along the floor under the knight. */
+  followPlayer: {
+    ent(f, e, dt) {
+      const v = spd(f, e.data.speed ?? 700) * dt / 1000, dx = f.player.x - e.x;
+      e.x += Math.max(-v, Math.min(v, dx));
+    },
+  },
+  /** Entity AI: crawl toward the knight. */
+  crawl: {
+    ent(f, e) { const d = sign(f.player.x - e.x); e.vx = d * spd(f, e.data.speed ?? 120); if (d) e.dir = d; },
+  },
+  /** On expiry, spawn data.then where the entity was (respecting data.then.cap per tag). */
+  spawnThen: {
+    expire(f, e) {
+      const t = e.data.then;
+      if (t.cap && minionCount(f, t.tag) >= t.cap) return;
+      spawnSpec(f, { ...t, at: e.x });
+    },
+  },
   /** Wait until the knight is released (grab). */
   holdWait: { update(f) { return !f.hold; } },
   /** Grab bookkeeping (used by hurtPlayer when a grab hitbox lands). */
   grabStart: {
     grab(f, e) {
       const g = e.grab;
-      f.hold = { ...g, x: 0, y: 0, k: 0, timer: g.tickMs ?? 300, ox: g.ox ?? 90 };
+      f.hold = { ...g, x: 0, y: 0, k: 0, timer: g.tickMs ?? 300, ox: g.ox ?? 90, mul: f.run?.dmgMul ?? 1 };
       f.run && (f.run.hit = true);
       kill(f, e);
       emit(f, 'grab');
@@ -194,13 +239,17 @@ export const STEPS = {
       h.timer += h.tickMs ?? 300;
       if (h.k < h.ticks) {
         h.k++;
-        hitPlayer(f, { dmg: dmgOf(f, h.tickDmg), sourceX: f.boss.x, unblockable: true, ignoreIframes: true, noIframes: true, status: h.status });
+        hitPlayer(f, { dmg: dmgOf(f, h.tickDmg * h.mul), sourceX: f.boss.x, unblockable: true, ignoreIframes: true, noIframes: true, status: h.status });
         if (h.heal) healBoss(f, h.heal);
         emit(f, 'grabTick', { k: h.k });
         return;
       }
       const t = h.throw;
-      releaseHold(f, t ? { dmg: dmgOf(f, t.dmg ?? 0), knock: t } : null);
+      if (t?.toWall) { // thrown into the nearest wall
+        const a = f.arena, left = h.x - a.minX < a.maxX - h.x;
+        const dist = Math.max(40, left ? h.x - a.minX : a.maxX - h.x);
+        releaseHold(f, { dmg: dmgOf(f, (t.dmg ?? 0) * h.mul), sourceX: h.x + (left ? 10 : -10), knock: { dist, ms: t.ms ?? 300, vy: t.vy } });
+      } else releaseHold(f, t ? { dmg: dmgOf(f, (t.dmg ?? 0) * h.mul), knock: t } : null);
     },
   },
 };

@@ -41,12 +41,17 @@ test.describe('boss fight (M0)', () => {
   test('beating it shows the win screen and retry starts a fresh fight', async ({ page }) => {
     await startDummy(page);
     await page.keyboard.press('g'); // god
+    await page.keyboard.press(']'); // 2× game speed: three 1.2 s transforms are slow at headless fps
     await page.keyboard.press('4'); // jump to phase 4: three transforms
     await until(page, s => s.boss.done.length === 3 && s.boss.phase === 4 && s.boss.state !== 'transform', null, 60000);
-    await park(page);
+    await page.keyboard.press('[');
     const hp0 = (await boss(page)).hp;
-    await page.keyboard.press('j');
-    await until(page, (s, h) => s.boss.hp < h, hp0);
+    for (let i = 0; i < 5 && (await boss(page)).hp === hp0; i++) { // a slow headless frame can eat one press
+      await park(page);
+      await page.keyboard.press('j');
+      await until(page, (s, h) => s.boss.hp < h || (s.mode !== 'attack' && s.swingId > 0), hp0).catch(() => {});
+      await page.waitForTimeout(300);
+    }
     expect((await boss(page)).hp).toBe(hp0 - 10);
     await page.evaluate(() => window.__boss.arena().hurt(999));
     await expect(page.locator('#result')).toBeVisible({ timeout: 30000 });
@@ -89,4 +94,37 @@ test('dev keys do nothing without ?dev=1', async ({ page }) => {
   await page.waitForTimeout(500);
   expect((await state(page)).boss).toBeNull();
   expect(errors).toEqual([]);
+});
+
+test.describe('boss 01 beetle', () => {
+  let errors;
+  test.beforeEach(async ({ page }) => { ({ errors } = await openGame(page, '?dev=1')); });
+  test.afterEach(() => expect(errors).toEqual([]));
+
+  test('is in the Boss menu and opens with the stomp', async ({ page }) => {
+    await page.click('#bossBtn');
+    await expect(page.locator('[data-boss=beetle]')).toHaveText('Độc Giác Đại Tướng');
+    await page.click('[data-boss=beetle]');
+    await until(page, s => s.boss && s.boss.id === 'beetle' && s.boss.maxHp === 700);
+    await until(page, s => s.boss.skill === 'stomp', null, 30000);
+  });
+
+  test('every skill can be forced and runs (S1–S7)', async ({ page }) => {
+    await page.keyboard.press('y');
+    await page.keyboard.press('g');
+    await until(page, s => s.boss && s.boss.id === 'beetle');
+    const expectSkill = async (n, id) => {
+      await page.keyboard.press(`Shift+Digit${n}`);
+      await until(page, (s, id) => s.boss.skill === id, id);
+    };
+    for (const [n, id] of [[1, 'hornCharge'], [2, 'hornScoop'], [3, 'stomp'], [4, 'elytraDive'], [5, 'stridulate']]) await expectSkill(n, id);
+    await until(page, s => s.boss.ents.some(e => e.kind === 'cone' || e.kind === 'rock'));
+    await page.keyboard.press(']');
+    await page.keyboard.press('4'); // phase 4: S6 and S7 join
+    await until(page, s => s.boss.done.length === 3 && s.boss.state !== 'transform', null, 60000);
+    await page.keyboard.press('[');
+    await expectSkill(6, 'pincerGrab');
+    await expectSkill(7, 'grubBurst');
+    await until(page, s => s.boss.ents.some(e => e.kind === 'erupt'), null, 30000);
+  });
 });
