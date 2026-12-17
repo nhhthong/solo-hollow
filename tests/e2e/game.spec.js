@@ -123,25 +123,24 @@ test.describe('Ant Knight', () => {
     expect(s.flipX).toBe(true);
   });
 
-  test('stays inside the world bounds', async ({ page }) => {
+  test('walks up to the visible screen edge at both ends (bug #4)', async ({ page }) => {
     const { bounds } = await state(page);
-    expect(bounds).toEqual({ min: 200, max: 1560 });
+    expect(bounds).toEqual({ min: 0, max: 1800 });
     await page.keyboard.down('ArrowLeft');
-    await until(page, s => s.bodyLeft <= 200.5);
-    await page.waitForTimeout(300);
-    expect((await state(page)).bodyLeft).toBeGreaterThanOrEqual(200);
+    await until(page, s => s.bodyLeft <= 0.5 && s.cameraX < 0.5);
+    let s = await state(page);
     await page.keyboard.up('ArrowLeft');
-    await page.evaluate(() => { const p = window.__ak.scene.player; p.body.reset(1540, 400); });
+    expect(s.bodyLeft).toBeGreaterThanOrEqual(0);
+    expect(s.bodyLeft - s.cameraX).toBeLessThanOrEqual(1); // touches the left screen edge
+    await page.evaluate(() => { const p = window.__ak.scene.player; p.body.reset(1700, 400); });
     await page.keyboard.down('ArrowRight');
-    await until(page, s => s.bodyRight >= 1559.5);
+    await until(page, s => s.bodyRight >= 1799.5);
     await until(page, s => s.cameraX > 359, null, 15000); // camera settles at the world end
-    const s = await state(page);
-    expect(s.bodyRight).toBeLessThanOrEqual(1560);
-    // still in front of the frame: at least 150px from the right edge of the screen
-    expect(s.bodyRight - s.cameraX).toBeLessThanOrEqual(1440 - 240);
+    s = await state(page);
     await page.keyboard.up('ArrowRight');
+    expect(s.bodyRight).toBeLessThanOrEqual(1800);
+    expect(s.cameraX + 1440 - s.bodyRight).toBeLessThanOrEqual(1); // touches the right screen edge
   });
-
 
   test('stands on the painted floor line', async ({ page }) => {
     expect(Math.abs((await state(page)).bodyBottom - 595)).toBeLessThan(1);
