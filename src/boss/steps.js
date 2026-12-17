@@ -106,6 +106,7 @@ export const STEPS = {
     start(f, s, st) {
       st.left = s.raw ? s.ms : windupMs(f, s.ms, s.floor);
       f.boss.tele = { kind: s.kind ?? 'normal', ms: st.left };
+      if (s.code) f.boss.code = { p: s.code, at: f.t }; // firefly: the windup is a flash code
       if (s.pose !== undefined) f.boss.pose = s.pose;
       emit(f, 'telegraph', { kind: s.kind ?? 'normal', ms: st.left });
     },
@@ -113,7 +114,7 @@ export const STEPS = {
       if (s.track) STEPS.face.start(f, s, st);
       st.left -= dt; return st.left <= 0;
     },
-    end(f) { f.boss.tele = null; },
+    end(f) { f.boss.tele = null; f.boss.code = null; },
   },
   wait: timed((f, s) => (s.scaled ? s.ms / f.diff.speed : s.ms)),
   /** Punish window: shortened 10% per phase; exposed multiplies the damage the boss takes. */
@@ -261,7 +262,8 @@ export const STEPS = {
     start(f, s, st) {
       const b = f.boss, aim = f.run.vars.aim ?? { x: f.player.x, y: (f.player.top + f.player.bottom) / 2 };
       const ty = s.toFloor ? f.arena.groundY : Math.min(f.arena.groundY, aim.y + b.h / 2), dx = aim.x - b.x, dy = ty - b.y, d = Math.hypot(dx, dy) || 1;
-      st.ux = dx / d; st.uy = dy / d; st.left = s.dist ?? d;
+      st.ux = dx / d; st.uy = dy / d; st.left = s.dist ?? d + (s.past ?? 0); // past: carry on through the aim
+      st.x0 = b.x; st.y0 = b.y - b.h / 2;
       if (Math.abs(dx) > 4) b.facing = Math.sign(dx);
       b.air = true; b.falling = false; b.kin = true;
       if (s.hit) st.box = attachHit(f, s.hit);
@@ -276,7 +278,11 @@ export const STEPS = {
       b.x = Math.max(a.minX + half, Math.min(a.maxX - half, b.x));
       return st.left <= 0 || stop;
     },
-    end(f, s, st) { if (st.box) kill(f, st.box); },
+    end(f, s, st) {
+      if (st.box) kill(f, st.box);
+      const b = f.boss, tr = s.trail; // a light trail along the path (firefly S3)
+      if (tr) segBoxes(f, st.x0, st.y0, b.x, b.y - b.h / 2, tr.h, -tr.h / 2, { dmg: tr.dmg, life: tr.life, kind: 'trail', glow: 50 });
+    },
   },
   /** Wait until no entity with this tag is left (e.g. a thrown hammer comes back). */
   waitTag: { update(f, s) { return !f.ents.some(e => e.tag === s.tag && !e.dead); } },
@@ -569,7 +575,7 @@ function shuffle(f, arr) {
 }
 
 /** Hitboxes along a segment (AABBs can't tilt): boxes of height h whose bottom is lift px above the path. */
-function segBoxes(f, x0, y0, x1, y1, h, lift, spec) {
+export function segBoxes(f, x0, y0, x1, y1, h, lift, spec) {
   const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(len / 120));
   for (let i = 0; i < n; i++) {
     const t0 = i / n, t1 = (i + 1) / n;

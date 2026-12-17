@@ -3,6 +3,7 @@ import { createFight, tick, snapshot, startSkill, damageBoss, ARENA, bossRect, e
 import { TELE_COLORS, THRESHOLDS } from './bossLogic.js';
 import { activeFx } from '../logic.js';
 import { ROSTER, byId } from './defs/index.js';
+import { FireflyView } from './fireflyView.js';
 
 const DEPTH = { boss: 4.8, ents: 6, blind: 23, debug: 25, hud: 30 };
 const BAR = { w: 880, h: 16, y: 676 };
@@ -18,6 +19,7 @@ export class BossArena {
     this.fight = null;
     this.result = null;
     this.debug = false;
+    this.reduceFlashes = false; // flash codes as a steady lamp + symbol (settings checkbox)
     this.timescale = 1;
     this.flashUntil = 0;
     this.lockUntil = 0;
@@ -46,6 +48,7 @@ export class BossArena {
     this.id = id; this.difficulty = difficulty;
     this.fight = createFight(def, { seed, difficulty });
     this.result = null;
+    this.ffv?.destroy(); this.ffv = def.look?.firefly ? new FireflyView(this) : null; // boss 05: darkness and lights
     sc.resetKnight(500);
     const cam = sc.cameras.main;
     cam.stopFollow();
@@ -63,6 +66,7 @@ export class BossArena {
   stop() {
     const sc = this.scene;
     this.fight = null; this.result = null;
+    this.ffv?.destroy(); this.ffv = null;
     this.g.clear(); this.ge.clear(); this.gd.clear(); this.hud.clear().setVisible(false);
     this.nameText.setVisible(false); this.banner.setAlpha(0);
     sc.physics.world.setBounds(sc.playBounds.min, 0, sc.playBounds.max - sc.playBounds.min, sc.scale.height);
@@ -116,6 +120,7 @@ export class BossArena {
     if (e.type === 'cut') sc.cameras.main.shake(100, 0.003);
     if (e.type === 'slam') sc.cameras.main.shake(140, 0.005);
     if (e.type === 'dead') this.finish('win');
+    if (e.type === 'healPlayer') sc.heal(e.amt); // firefly S4: a lure broken in time
   }
 
   draw() {
@@ -131,7 +136,8 @@ export class BossArena {
       if (s.tele) g.lineStyle(8, TELE_COLORS[s.tele] ?? TELE_COLORS.normal, 0.9).strokeRoundedRect(left - 6, top - 6, s.w + 12, s.h + 12, 18);
       const body = flash ? 0xffffff : s.state === 'stagger' ? 0x6a6a72 : color;
       if (f.def.shadow) this.drawShadow(s.x, s.y, alpha);
-      if (look.stripes) this.drawWasp(g, s.x, s.y, s.w, s.h, s.facing, body, alpha, s.phase === 4);
+      if (look.firefly) this.ffv.body(g, s, look, alpha);
+      else if (look.stripes) this.drawWasp(g, s.x, s.y, s.w, s.h, s.facing, body, alpha, s.phase === 4);
       else if (f.def.flying) this.drawFlyer(s, look, body, alpha);
       else {
         g.fillStyle(body, alpha).fillRoundedRect(left, top, s.w, s.h, 16);
@@ -149,6 +155,7 @@ export class BossArena {
     }
     for (const e of f.ents) {
       if (e.attached && e.kind === 'hitbox') continue;
+      if (this.ffv?.owns(e)) continue;
       const c = e.look?.color ?? ENT_COLORS[e.kind] ?? 0xcccccc;
       const r = entRect(e);
       if (e.attached) { ge.fillStyle(c, 0.18).fillRect(r.left, r.top, e.w, e.h); continue; } // effect area (e.g. a sound cone)
@@ -204,6 +211,7 @@ export class BossArena {
       }
     }
     if (s.flags.rain) this.drawRain();
+    this.ffv?.draw(f, s);
     this.drawDiveLine(f);
     this.drawKnightFx();
     this.drawBar(s);
