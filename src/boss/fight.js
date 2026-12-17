@@ -37,6 +37,16 @@ export function createFight(def, opts = {}) {
 export const minionCount = (f, tag) => f.ents.filter(e => e.minion && (!tag || e.tag === tag)).length;
 export const bossRect = b => ({ left: b.x - b.w / 2, right: b.x + b.w / 2, top: b.y - b.h, bottom: b.y });
 export const entRect = e => ({ left: e.x - e.w / 2, right: e.x + e.w / 2, top: e.y - e.h / 2, bottom: e.y + e.h / 2 });
+/** A tilted beam (seg = { x0, y0, x1, y1, w }) touches a rect: samples every 10 px against the rect grown by w/2. */
+export function segHitsRect(sg, r) {
+  const len = Math.hypot(sg.x1 - sg.x0, sg.y1 - sg.y0), n = Math.max(1, Math.ceil(len / 10)), m = sg.w / 2;
+  for (let i = 0; i <= n; i++) {
+    const x = sg.x0 + ((sg.x1 - sg.x0) * i) / n, y = sg.y0 + ((sg.y1 - sg.y0) * i) / n;
+    if (x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m) return true;
+  }
+  return false;
+}
+const touches = (e, r) => (e.seg ? segHitsRect(e.seg, r) : overlaps(entRect(e), r));
 export const emit = (f, type, data = {}) => f.events.push({ type, ...data });
 
 /** Speed after difficulty and enrage (mods.speedMul). */
@@ -79,7 +89,7 @@ export function endSkill(f, cancelled = false) {
   if (!f.run) return;
   for (const e of f.ents) if (e.attached || e.skillOnly) kill(f, e);
   const b = f.boss;
-  b.tele = null; b.pose = null; b.dmgMul = 1; b.vx = 0; b.hidden = false; b.kin = false; // a walker left mid-air falls
+  b.tele = null; b.code = null; b.pose = null; b.dmgMul = 1; b.vx = 0; b.hidden = false; b.kin = false; // a walker left mid-air falls
   if (f.hold) releaseHold(f, null);
   f.run = null;
   if (!cancelled) {
@@ -109,10 +119,10 @@ export function hitPlayer(f, hit) {
 }
 
 /** Damage the boss (spear or effects). Returns the damage dealt. */
-export function damageBoss(f, amount, { raw = false } = {}) {
+export function damageBoss(f, amount, { raw = false, quiet = false } = {}) {
   const b = f.boss;
   if (b.state === 'dead' || b.state === 'transform' || b.state === 'intro' || f.t < b.invulnUntil) {
-    emit(f, 'bossImmune');
+    if (!quiet) emit(f, 'bossImmune');
     return 0;
   }
   let dmg = raw ? amount : amount * b.dmgMul * (f.def.mods?.takenMul ?? 1);
@@ -124,7 +134,7 @@ export function damageBoss(f, amount, { raw = false } = {}) {
   if (dmg <= 0) return 0;
   const before = b.hp;
   b.hp = Math.max(0, b.hp - dmg);
-  emit(f, 'bossHit', { dmg });
+  if (!quiet) emit(f, 'bossHit', { dmg }); // quiet: a slow drain (firefly P4) doesn't flash the boss
   if (b.hp <= 0) {
     endSkill(f, true);
     b.state = 'dead';
@@ -289,7 +299,7 @@ function hurtPlayer(f) {
   // D-10: only the first hit of a frame counts (i-frames stop the rest).
   for (const e of f.ents) {
     if (!isLive(e) || !(e.dmg || e.knock || e.grab || e.onTouch)) continue;
-    if (!overlaps(entRect(e), p)) continue;
+    if (!touches(e, p)) continue;
     if (e.tickMs && f.t - (e.lastTick ?? -Infinity) < e.tickMs) continue; // lingering hazard: one hit per tickMs
     if (e.onTouch) { STEPS[e.onTouch]?.touch?.(f, e); continue; }
     const hit = {
@@ -329,6 +339,7 @@ function spearHits(f, spear, swingId) {
       const handler = f.run && f.def.skills[f.run.id] && f.run.onSpear;
       if (handler) STEPS[handler]?.spear?.(f);
       else damageBoss(f, PLAYER_HIT);
+      for (const id in f.passives ?? {}) PASSIVES[id]?.spear?.(f, f.passives[id]); // e.g. firefly reflex bleeding
       emit(f, 'spearHit', { target: 'boss' });
     } else if (t.proxy) { // the real bee of a stagger swarm
       damageBoss(f, PLAYER_HIT);
@@ -355,6 +366,8 @@ export function tick(f, dt, input) {
   f.slow = null; // set by passives (mud) for the scene to slow the knight
   f.hitPlayerFn = input.hitPlayer;
   const moving = Math.abs(input.player.vx ?? 0) > 5 || !input.player.onGround;
+  if (f.player.onGround && !input.player.onGround) f.jumps = (f.jumps ?? 0) + 1; // leaving the floor (larvae count these)
+  if (input.swingId !== undefined && input.swingId !== f.lastSwing) { if (f.lastSwing !== undefined) f.swings = (f.swings ?? 0) + 1; f.lastSwing = input.swingId; }
   f.player = { ...input.player, still: moving ? 0 : f.player.still + dt };
   const b = f.boss;
 
@@ -401,8 +414,8 @@ export function snapshot(f) {
   return {
     id: f.def.id, t: f.t, phase: f.phase, state: b.state, skill: f.run?.id ?? null,
     hp: b.hp, maxHp: b.maxHp, x: b.x, y: b.y, w: b.pose?.w ?? b.w, h: b.pose?.h ?? b.h, facing: b.facing,
-    tele: b.tele?.kind ?? null, dmgMul: b.dmgMul, hidden: b.hidden, flags: { ...b.flags },
+    tele: b.tele?.kind ?? null, dmgMul: b.dmgMul, light: f.light ? { ...f.light } : null, hidden: b.hidden, flags: { ...b.flags },
     done: [...f.done], hold: f.hold ? { x: f.hold.x, y: f.hold.y } : null,
-    ents: f.ents.map(e => ({ id: e.id, kind: e.kind, tag: e.tag, x: e.x, y: e.y, w: e.w, h: e.h, live: isLive(e), hp: e.hp, real: e.proxy || undefined })),
+    ents: f.ents.map(e => ({ id: e.id, kind: e.kind, tag: e.tag, x: e.x, y: e.y, w: e.w, h: e.h, live: isLive(e), hp: e.hp, real: e.proxy || undefined, glow: e.glow })),
   };
 }

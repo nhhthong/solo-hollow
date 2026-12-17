@@ -228,3 +228,40 @@ test.describe('boss 04 wasp', () => {
     await page.keyboard.press('[');
   });
 });
+
+test.describe('boss 05 firefly', () => {
+  let errors;
+  test.beforeEach(async ({ page }) => { ({ errors } = await openGame(page, '?dev=1')); });
+  test.afterEach(() => expect(errors).toEqual([]));
+
+  test('is in the Boss menu, dims the arena and opens with the cold beams', async ({ page }) => {
+    await page.click('#bossBtn');
+    await expect(page.locator('[data-boss=firefly]')).toHaveText('Huỳnh Mẫu Đèn Tàn');
+    await page.click('#reduceFlashes');
+    expect(await page.evaluate(() => [window.__boss.arena().reduceFlashes, localStorage.getItem('ak.reduceFlashes')]))
+      .toEqual([true, '1']);
+    await page.click('[data-boss=firefly]');
+    await until(page, s => s.boss && s.boss.id === 'firefly' && s.boss.maxHp === 600);
+    await until(page, s => s.boss.light && s.boss.light.ambient < 1);
+    await until(page, s => s.boss.ents.some(e => e.kind === 'beam'), null, 30000);
+  });
+
+  test('every skill can be forced and runs (S1–S7); the lights go out', async ({ page }) => {
+    await page.keyboard.press('p');
+    await page.keyboard.press('g');
+    await until(page, s => s.boss && s.boss.id === 'firefly');
+    const expectSkill = async (n, id) => {
+      await page.keyboard.press(`Shift+Digit${n}`);
+      await until(page, (s, id) => s.boss.skill === id, id, 30000);
+    };
+    for (const [n, id] of [[1, 'coldBeams'], [2, 'syncSwarm'], [3, 'lanternDash'], [4, 'lureLights'], [5, 'glowworms']]) await expectSkill(n, id);
+    await until(page, s => s.boss.ents.some(e => e.kind === 'larva'), null, 30000);
+    await page.keyboard.press(']');
+    await page.keyboard.press('4');
+    await until(page, s => s.boss.done.length === 3, null, 60000);
+    await page.keyboard.press('Shift+Digit6'); // S6 is one instant step: watch the lights, not the skill
+    await until(page, s => s.boss.light.dark, null, 30000);
+    await expectSkill(7, 'toxicBlood');
+    await page.keyboard.press('[');
+  });
+});

@@ -74,6 +74,13 @@ function bossUi(scene) {
     b.onclick = () => { scene.boss.start(def.id, diff.value); show(false); result.hidden = true; done(b); };
     return b;
   }));
+  // Photosensitivity: flash codes become a steady lamp plus a symbol (boss 05).
+  const rf = $('reduceFlashes'), store = (() => { try { return window.localStorage; } catch { return null; } })();
+  if (rf) {
+    rf.checked = store?.getItem('ak.reduceFlashes') === '1';
+    scene.boss.reduceFlashes = rf.checked;
+    rf.onchange = () => { scene.boss.reduceFlashes = rf.checked; store?.setItem('ak.reduceFlashes', rf.checked ? '1' : '0'); done(rf); };
+  }
   $('leaveFight').onclick = e => { scene.boss.stop(); show(false); done(e.target); };
   $('retry').onclick = e => { scene.boss.retry(); result.hidden = true; done(e.target); };
   $('leave').onclick = e => { scene.boss.stop(); result.hidden = true; done(e.target); };
