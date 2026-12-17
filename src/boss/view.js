@@ -64,6 +64,7 @@ export class BossArena {
     sc.physics.world.setBounds(sc.playBounds.min, 0, sc.playBounds.max - sc.playBounds.min, sc.scale.height);
     sc.cameras.main.startFollow(sc.player, true, 0.09, 0.09);
     if (sc.hp <= 0) sc.resetKnight(sc.player.x);
+    sc.combat.bleedUntil = 0; // leaving the fight stops bleeding
     sc.events.emit('bossResult', null);
   }
 

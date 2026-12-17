@@ -288,7 +288,7 @@ export const STEPS = {
       } else {
         const dx = f.boss.x - e.x;
         e.vx = Math.sign(dx) * spd(f, d.speed);
-        if (Math.abs(dx) < spd(f, d.speed) * dt / 1000 + 10) { kill(f, e); emit(f, 'catch'); }
+        if (Math.abs(dx) < spd(f, d.speed) * dt / 1000 + 10) { kill(f, e); f.boss.flags.unarmed = false; emit(f, 'catch'); }
       }
     },
   },
