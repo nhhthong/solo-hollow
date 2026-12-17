@@ -1,4 +1,4 @@
-import { CONFIG, ANIMS, SHEETS, LAYERS, initialState, step, applyDamage, hpFraction, newCombat, resolveHit, attackBox, dotDamage, activeDots } from './logic.js';
+import { CONFIG, ANIMS, SHEETS, LAYERS, initialState, step, applyDamage, hpFraction, newCombat, resolveHit, attackBox, dotDamage, activeDots, activeFx, confuseInput, knightSlow } from './logic.js';
 import { BossArena } from './boss/view.js';
 
 const W = CONFIG.width, H = CONFIG.height, WW = CONFIG.worldWidth, G = CONFIG.groundY;
@@ -303,12 +303,15 @@ export class MainScene extends Phaser.Scene {
     return this.hp;
   }
 
-  /** A boss hit (see resolveHit in logic.js). Returns whether it landed. */
-  hit(hit) {
+  /** A boss hit (see resolveHit in logic.js). Returns true when it landed. */
+  hit(hit) { return this.hitResult(hit).applied; }
+
+  /** Same as hit(), but returns resolveHit's { applied, blocked, dmg, pc }. */
+  hitResult(hit) {
     const p = this.player, now = this.gt;
     const pc = { ...this.combat, hp: this.hp, x: p.x, facing: this.state.facing, mode: this.state.mode, god: !!this.god };
     const r = resolveHit(pc, hit, now);
-    if (!r.applied) return false;
+    if (!r.applied) return r;
     const { hp, ...combat } = r.pc;
     this.combat = combat;
     if (r.dmg > 0) {
@@ -319,7 +322,7 @@ export class MainScene extends Phaser.Scene {
       this.drawHp();
     }
     if (this.hp <= 0) this.events.emit('playerDead');
-    return true;
+    return r;
   }
 
   /** Spear rect this frame, or null (prev swing time makes slow frames still count). */
@@ -384,13 +387,14 @@ export class MainScene extends Phaser.Scene {
     const ms = delta * this.boss.timescale; // dev timescale ([ ]) also scales physics and anims
     const gt = this.gt += ms;
     const hurt = this.boss.holding ? { vx: 0, vy: null } : gt < c.hurtUntil ? c.hurt : null;
-    const next = step(prev, this.readInput(), {
+    const fx = activeFx(this.combat, gt);
+    const next = step(prev, confuseInput(this.readInput(), fx.includes('confuse')), {
       onGround: p.body.blocked.down,
       vy: p.body.velocity.y,
       animDone: this.animDone,
       hurt,
       dead: this.hp <= 0,
-      slow: this.boss.fight?.slow, // mud (horsefly S7)
+      slow: knightSlow(this.boss.fight?.slow, fx), // mud (horsefly S7), numb (wasp S7)
     });
     if (hurt && hurt.vy !== null) c.hurt = { ...hurt, vy: null }; // launch once, then gravity
     p.setVelocityX(next.vx);
@@ -444,7 +448,7 @@ export class MainScene extends Phaser.Scene {
       cameraX: cam.scrollX,
       bounds: { min: this.physics.world.bounds.left, max: this.physics.world.bounds.right },
       hp: this.hp, hpShown: this.hpShown, hpFillW: this.hpFillW,
-      iframes: this.gt < this.combat.iUntil, dots: activeDots(this.combat, this.gt), hurt: this.state.mode === 'hurt', alpha: p.alpha,
+      iframes: this.gt < this.combat.iUntil, dots: activeDots(this.combat, this.gt), fx: activeFx(this.combat, this.gt), hurt: this.state.mode === 'hurt', alpha: p.alpha,
       swingId: this.swingId, spear: this.spear(), god: !!this.god, boss: this.boss.snapshot(),
       hud: { x: this.hud.x, y: this.hud.y, depth: this.hud.depth, scroll: this.hud.scrollFactorX },
       embers: this.embers.getAliveParticleCount(), bokeh: this.bokeh.getAliveParticleCount(),

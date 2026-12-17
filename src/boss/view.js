@@ -1,12 +1,14 @@
 // Phaser side of a boss fight: feeds the pure sim (fight.js) and draws it as greybox placeholder art.
 import { createFight, tick, snapshot, startSkill, damageBoss, ARENA, bossRect, entRect } from './fight.js';
 import { TELE_COLORS, THRESHOLDS } from './bossLogic.js';
+import { activeFx } from '../logic.js';
 import { ROSTER, byId } from './defs/index.js';
 
-const DEPTH = { boss: 4.8, ents: 6, debug: 25, hud: 30 };
+const DEPTH = { boss: 4.8, ents: 6, blind: 23, debug: 25, hud: 30 };
 const BAR = { w: 880, h: 16, y: 676 };
 const ENT_COLORS = { shot: 0xe8d6a0, rock: 0x8c7b6a, egg: 0xd8e8b0, minion: 0x9a8a6a, zone: 0xff9a2e, hitbox: 0xffffff, mud: 0x4a2c1c, maggot: 0xe8e0c0,
-  line: 0xf4f8ff, sweep: 0xf4f8ff, puddle: 0x6ac020, glob: 0x8ae03a, ring: 0xc8e0ff, drop: 0x7ab8e0 };
+  line: 0xf4f8ff, sweep: 0xf4f8ff, puddle: 0x6ac020, glob: 0x8ae03a, ring: 0xc8e0ff, drop: 0x7ab8e0,
+  needle: 0xd8d8d8, markNeedle: 0xff9a2e, mist: 0x9ad04a, smoke: 0xb8a890, soldier: 0xe0b020, nest: 0xc8b890, bee: 0xe0b020 };
 const dark = (c, k = 0.55) => ((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 255) * k) << 8) | ((c & 255) * k);
 
 export class BossArena {
@@ -22,6 +24,7 @@ export class BossArena {
     this.g = scene.add.graphics().setDepth(DEPTH.boss);
     this.ge = scene.add.graphics().setDepth(DEPTH.ents);
     this.gd = scene.add.graphics().setDepth(DEPTH.debug);
+    this.gb = scene.add.graphics().setDepth(DEPTH.blind); // knight effects: blind vignette, mark glow, confusion swirl
     this.hud = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH.hud).setVisible(false);
     const font = { fontFamily: 'Georgia, "Times New Roman", serif', color: '#fff4ea', stroke: '#2a1010', strokeThickness: 5 };
     this.nameText = scene.add.text(720, BAR.y - 22, '', { ...font, fontSize: '20px' })
@@ -65,7 +68,7 @@ export class BossArena {
     sc.physics.world.setBounds(sc.playBounds.min, 0, sc.playBounds.max - sc.playBounds.min, sc.scale.height);
     sc.cameras.main.startFollow(sc.player, true, 0.09, 0.09);
     if (sc.hp <= 0) sc.resetKnight(sc.player.x);
-    sc.combat.dots = {}; // leaving the fight stops bleeding and poison
+    sc.combat.dots = {}; sc.combat.fx = {}; this.gb.clear(); // leaving the fight stops bleeding and poison
     sc.events.emit('bossResult', null);
   }
 
@@ -90,8 +93,9 @@ export class BossArena {
       const player = {
         x: body.center.x, left: body.left, right: body.right, top: body.top, bottom: body.bottom,
         vx: body.velocity.x, onGround: body.blocked.down, mode: sc.state.mode, facing: sc.state.facing,
+        fx: activeFx(sc.combat, sc.gt),
       };
-      const events = tick(f, dt, { player, spear: sc.spear(), swingId: sc.swingId, hitPlayer: hit => sc.hit(hit) });
+      const events = tick(f, dt, { player, spear: sc.spear(), swingId: sc.swingId, hitPlayer: hit => sc.hitResult(hit) });
       for (const e of events) this.onEvent(e);
       if (f.boss.state === 'dead') this.finish('win');
       if (f.hold) {
@@ -126,7 +130,9 @@ export class BossArena {
       const left = s.x - s.w / 2, top = s.y - s.h;
       if (s.tele) g.lineStyle(8, TELE_COLORS[s.tele] ?? TELE_COLORS.normal, 0.9).strokeRoundedRect(left - 6, top - 6, s.w + 12, s.h + 12, 18);
       const body = flash ? 0xffffff : s.state === 'stagger' ? 0x6a6a72 : color;
-      if (f.def.flying) this.drawFlyer(s, look, body, alpha);
+      if (f.def.shadow) this.drawShadow(s.x, s.y, alpha);
+      if (look.stripes) this.drawWasp(g, s.x, s.y, s.w, s.h, s.facing, body, alpha, s.phase === 4);
+      else if (f.def.flying) this.drawFlyer(s, look, body, alpha);
       else {
         g.fillStyle(body, alpha).fillRoundedRect(left, top, s.w, s.h, 16);
         g.fillStyle(dark(color), alpha).fillRoundedRect(left + 10, top + s.h * 0.55, s.w - 20, s.h * 0.4, 12);
@@ -153,6 +159,32 @@ export class BossArena {
         ge.fillStyle(0x8a5a2a, 0.9).fillRect(r.left, fy - 24 + ripple, e.w, 4);
         continue;
       }
+      if (e.kind === 'clone') { // wasp S4: same body, no shadow (a fake one flickers at 3 Hz from 50%)
+        if (e.data.fakeShadow && Math.floor(sc.gt / 167) % 2 === 0) this.drawShadow(e.x, e.y + e.h / 2, 0.8);
+        this.drawWasp(ge, e.x, e.y + e.h / 2, e.w, e.h, Math.sign(f.player.x - e.x) || 1, color, 0.95, false);
+        if (e.tele) ge.lineStyle(6, TELE_COLORS.normal, 0.9).strokeRoundedRect(r.left - 6, r.top - 6, e.w + 12, e.h + 12, 16);
+        continue;
+      }
+      if (e.kind === 'bee') { // stagger swarm: the real one has a red edge
+        ge.fillStyle(c, 1).fillEllipse(e.x, e.y, e.w, e.h * 0.7);
+        ge.fillStyle(0x1a1a1a, 1).fillRect(e.x - 3, e.y - e.h * 0.35, 6, e.h * 0.7);
+        if (e.proxy) ge.lineStyle(3, 0xff3b3b, 1).strokeEllipse(e.x, e.y, e.w + 6, e.h * 0.7 + 6);
+        continue;
+      }
+      if (e.kind === 'soldier') {
+        ge.fillStyle(0xdde8f0, 0.3).fillEllipse(e.x, e.y - 14, 50, 20);
+        ge.fillStyle(c, 1).fillEllipse(e.x, e.y, e.w, e.h);
+        ge.fillStyle(0x1a1a1a, 1).fillRect(e.x - 4, e.y - e.h / 2, 8, e.h);
+        continue;
+      }
+      if (e.kind === 'mist' || e.kind === 'smoke') {
+        const k = e.kind === 'smoke' ? 0.75 : 0.4, n = 6;
+        for (let i = 0; i < n; i++) {
+          const ox = (i / (n - 1) - 0.5) * e.w * 0.8, oy = Math.sin(sc.gt / 300 + i) * 10;
+          ge.fillStyle(c, k * 0.5).fillCircle(e.x + ox, e.y + oy, Math.min(e.w, e.h) * 0.4);
+        }
+        continue;
+      }
       if (e.kind === 'puddle') { ge.fillStyle(c, 0.7).fillEllipse(e.x, f.arena.groundY - 6, e.w, 22); continue; }
       if (e.kind === 'line') { ge.fillStyle(c, 0.35 + 0.3 * Math.sin(sc.gt / 40)).fillRect(r.left, e.y - 3, e.w, 6); continue; } // the slash still to cut
       if (e.kind === 'zone') { // ground marker; takes the boss's telegraph colour while it winds up off screen
@@ -172,6 +204,8 @@ export class BossArena {
       }
     }
     if (s.flags.rain) this.drawRain();
+    this.drawDiveLine(f);
+    this.drawKnightFx();
     this.drawBar(s);
     this.drawDebug(s);
   }
@@ -188,6 +222,54 @@ export class BossArena {
       const gx = hx + s.facing * 30, gy = hy - 12;
       g.fillStyle(0xffffff, 1).fillTriangle(gx - 26, gy, gx + 26, gy, gx, gy - 5).fillTriangle(gx - 26, gy, gx + 26, gy, gx, gy + 5);
       g.fillTriangle(gx, gy - 26, gx, gy + 26, gx - 5, gy).fillTriangle(gx, gy - 26, gx, gy + 26, gx + 5, gy);
+    }
+  }
+
+  /** Greybox wasp: wings, striped amber diamond, stinger; P4 the stripes glow. */
+  drawWasp(g, x, bottom, w, h, facing, body, alpha, glow) {
+    const cy = bottom - h / 2, flap = Math.sin(this.scene.gt / (glow ? 15 : 30)) * 0.5 + 0.5;
+    g.fillStyle(0xdde8f0, 0.25 * alpha).fillEllipse(x - facing * 20, cy - h * 0.35 - flap * 12, w * 1.6, 40 + flap * 16);
+    g.fillStyle(body, alpha).fillPoints([{ x, y: bottom - h }, { x: x + w / 2, y: cy }, { x, y: bottom }, { x: x - w / 2, y: cy }], true);
+    for (const k of [0.15, 0.35]) g.fillStyle(glow ? 0xff5020 : 0x1a1a1a, alpha).fillRect(x - w * 0.3, cy + h * k - 6, w * 0.6, 10);
+    g.fillStyle(0x1a1a1a, alpha).fillTriangle(x - 8, bottom - 4, x + 8, bottom - 4, x - facing * 6, bottom + 22);
+    g.fillStyle(0xff5a3a, alpha).fillCircle(x + facing * w * 0.18, bottom - h * 0.8, 6);
+  }
+
+  /** Only the real body casts a steady shadow on the floor (wasp). */
+  drawShadow(x, y, alpha) {
+    const fy = this.fight.arena.groundY, k = Math.max(0.6, 1 - (fy - y) / 900);
+    this.ge.fillStyle(0x000000, 0.55 * alpha).fillEllipse(x, fy - 2, 120 * k, 18 * k);
+  }
+
+  /** Faint diagonal line from the wasp to where it will dive, while the windup tracks the knight. */
+  drawDiveLine(f) {
+    const fr = f.run?.stack.at(-1), st = fr?.steps[fr.i];
+    if (!(st?.t === 'telegraph' && st.line) || f.boss.hidden) return;
+    const b = f.boss, x1 = f.player.x, y1 = f.arena.groundY, n = 12;
+    this.ge.lineStyle(3, 0xffffff, 0.35);
+    for (let i = 0; i < n; i += 2) {
+      const a = i / n, c = (i + 1) / n;
+      this.ge.lineBetween(b.x + (x1 - b.x) * a, b.y + (y1 - b.y) * a, b.x + (x1 - b.x) * c, b.y + (y1 - b.y) * c);
+    }
+  }
+
+  /** Knight effects: blind (dark ring past 260 px), mark (orange glow), numb (blue ring), confusion (swirl above the head). */
+  drawKnightFx() {
+    const sc = this.scene, gb = this.gb, p = sc.player.body, fx = activeFx(sc.combat, sc.gt);
+    gb.clear();
+    if (!fx.length || !this.fight) return;
+    const x = p.center.x, y = p.center.y;
+    if (fx.includes('mark')) gb.lineStyle(6, 0xff9a2e, 0.5 + 0.3 * Math.sin(sc.gt / 120)).strokeCircle(x, y, 70);
+    if (fx.includes('numb')) gb.lineStyle(3, 0x9ad0ff, 0.7).strokeEllipse(x, p.bottom - 6, 100, 20);
+    if (fx.includes('confuse')) {
+      const a0 = sc.gt / 150;
+      gb.lineStyle(4, 0xc080ff, 0.9);
+      for (let i = 0; i < 3; i++) { const a = a0 + (i * Math.PI * 2) / 3; gb.lineBetween(x, p.top - 30, x + Math.cos(a) * 20, p.top - 30 + Math.sin(a) * 8); }
+    }
+    if (fx.includes('blind')) {
+      const r = 260, wide = 3000;
+      gb.lineStyle(wide, 0x000000, 0.92).strokeCircle(x, y, r + wide / 2);
+      for (let i = 0; i < 4; i++) gb.lineStyle(30, 0x000000, 0.18 * (i + 1)).strokeCircle(x, y, r - 60 + i * 20);
     }
   }
 

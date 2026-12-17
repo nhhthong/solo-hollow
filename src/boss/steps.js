@@ -40,7 +40,7 @@ export function resolveY(f, s) {
 function hurtFields(f, s) {
   return {
     dmg: s.dmg ?? 0, unblockable: s.unblockable, knock: s.knock, grab: s.grab, status: s.status, noIframes: s.noIframes,
-    onHit: s.onHit, dieOnHit: s.dieOnHit, kind: s.kind ?? 'hitbox', tag: s.tag, look: s.look,
+    onHit: s.onHit, dieOnHit: s.dieOnHit, kind: s.kind ?? 'hitbox', tag: s.tag, look: s.look, clears: s.clears, tickMs: s.tickMs, ignoreIframes: s.ignoreIframes,
   };
 }
 
@@ -69,7 +69,7 @@ export function spawnSpec(f, s) {
         persistent: s.persistent, dir: d, data: { ...s.data }, skillOnly: s.skillOnly, sourceX: s.sourceX,
         marker: s.marker, onExpire: s.onExpire,
       });
-      if (s.aim) aimAt(f, e, s.aim === true ? 0 : s.aim);
+      if (s.aim) aimAt(f, e, (s.aim === true ? 0 : s.aim) + (s.fan ? (i - (n - 1) / 2) * s.fan : 0)); // fan: deg between shots
       out.push(e);
     }
   }
@@ -96,6 +96,7 @@ const COND = {
   playerAir: f => !f.player.onGround,
   miss: f => !f.run?.hit,
   notBroken: f => !f.run?.vars.broken,
+  blocked: f => !!f.run?.blocked,
 };
 export const check = (f, cond) => Object.entries(cond).every(([k, v]) => COND[k]?.(f, v));
 
@@ -152,6 +153,7 @@ export const STEPS = {
       b.vx = b.facing * st.v;
       if (b.wall === b.facing && st.ms > 0) { f.run.vars.wall = true; emit(f, 'wallHit', { x: b.x + b.facing * b.w / 2 }); return true; }
       if (s.until === 'dist' && st.dist >= s.dist) return true;
+      if (s.stopOnHit && f.run.hit) return true;
       if (s.until === 'ms' && st.ms >= s.ms) return true;
       if (s.until === 'land' && !b.air && st.ms > 50) return true;
       if (s.until === 'player' && sign(f.player.x - b.x) !== b.facing) return true;
@@ -258,7 +260,7 @@ export const STEPS = {
   lunge: {
     start(f, s, st) {
       const b = f.boss, aim = f.run.vars.aim ?? { x: f.player.x, y: (f.player.top + f.player.bottom) / 2 };
-      const ty = Math.min(f.arena.groundY, aim.y + b.h / 2), dx = aim.x - b.x, dy = ty - b.y, d = Math.hypot(dx, dy) || 1;
+      const ty = s.toFloor ? f.arena.groundY : Math.min(f.arena.groundY, aim.y + b.h / 2), dx = aim.x - b.x, dy = ty - b.y, d = Math.hypot(dx, dy) || 1;
       st.ux = dx / d; st.uy = dy / d; st.left = s.dist ?? d;
       if (Math.abs(dx) > 4) b.facing = Math.sign(dx);
       b.air = true; b.falling = false; b.kin = true;
@@ -371,6 +373,7 @@ export const STEPS = {
       const b = f.boss, a = f.arena, p = f.player;
       b.x = Math.max(a.minX + b.w / 2, Math.min(a.maxX - b.w / 2, p.x - (p.facing || 1) * (s.dist ?? 130)));
       b.facing = sign(p.x - b.x) || b.facing;
+      if (s.floor) { b.y = a.groundY; b.kin = true; } // wasp S3: appears standing behind the knight
       emit(f, 'warp');
     },
   },
@@ -405,6 +408,103 @@ export const STEPS = {
       const d = e.data.puddle;
       Object.assign(e, { kind: 'puddle', w: d.w, h: d.h, y: f.arena.groundY - d.h / 2, vx: 0, vy: 0, ay: 0, dmg: dmgOf(f, d.dmg),
         tickMs: d.tickMs, noIframes: true, dieOnHit: false, status: d.status, life: e.age + d.ms, onLand: null, floor: null });
+    },
+  },
+  /** Landing hook: a thrown needle sticks in the floor, harmless, for data.stickMs. */
+  stick: {
+    land(f, e) { Object.assign(e, { harmless: true, vx: 0, vy: 0, ay: 0, ai: null, floor: null, onLand: null, life: e.age + (e.data.stickMs ?? 1500) }); emit(f, 'stick'); },
+  },
+  /** Needle AI: while the knight is marked (wasp S6) it turns toward them at most turnDeg/s. */
+  home: {
+    ent(f, e, dt) {
+      if (!f.player.fx?.includes('mark')) return;
+      const p = f.player, want = Math.atan2((p.top + p.bottom) / 2 - e.y, p.x - e.x), cur = Math.atan2(e.vy, e.vx);
+      let d = want - cur;
+      while (d > Math.PI) d -= 2 * Math.PI;
+      while (d < -Math.PI) d += 2 * Math.PI;
+      const max = ((e.data.turnDeg ?? 60) * Math.PI / 180) * dt / 1000, a = cur + Math.max(-max, Math.min(max, d)), v = Math.hypot(e.vx, e.vy);
+      e.vx = Math.cos(a) * v; e.vy = Math.sin(a) * v;
+    },
+  },
+  /** Mark hit (wasp S6): unless blocked, call s.data.summon soldiers (respecting their cap). */
+  alarm: { hit(f, e) { if (!f.lastBlocked) summonSoldiers(f, e.data.summon ?? 2); emit(f, 'alarm', { blocked: f.lastBlocked }); } },
+  /** Wait until the run's vars[key] time (clone turn). */
+  waitUntil: { update(f, s) { return f.t >= (f.run.vars[s.key] ?? 0); } },
+  /** Split into clones on the ceiling (wasp S4): n clones + the boss take random slots and dive in random order, gap ms apart. */
+  clones: {
+    start(f, s) {
+      const a = f.arena, b = f.boss, n = s.n, span = a.maxX - a.minX;
+      const xs = Array.from({ length: n + 1 }, (_, i) => a.minX + ((i + 1) * span) / (n + 2));
+      const order = shuffle(f, xs.map((_, i) => i));
+      const t0 = f.t + (s.moveMs ?? 400), wind = windupMs(f, s.windMs ?? 450), y = a.ceilY + b.h + 20;
+      const real = Math.floor(f.rng() * (n + 1));
+      let k = 0;
+      for (let i = 0; i <= n; i++) {
+        const turn = order[i], at = t0 + turn * (s.gap ?? 300);
+        if (i === real) { f.run.vars.slot = { x: xs[i], y }; f.run.vars.turnAt = at; continue; }
+        spawn(f, {
+          kind: 'clone', tag: 'clone', ai: 'clone', harmless: true, hp: 1, skillOnly: true, real: false, w: b.w, h: b.h,
+          x: b.x, y: b.y - b.h / 2, dmg: s.dmg ?? 12, look: s.look,
+          data: { sx: xs[i], sy: y - b.h / 2, windAt: at, diveAt: at + wind, speed: spd(f, s.speed ?? 1500), needle: s.needle, fakeShadow: s.fakeShadow, k: k++,
+            moveV: Math.max(600, (Math.hypot(xs[i] - b.x, y - b.y) / (s.moveMs ?? 400)) * 1000) },
+        });
+      }
+      emit(f, 'clones', { n, real: order[real] });
+    },
+  },
+  clone: {
+    ent(f, e, dt) {
+      const d = e.data;
+      if (d.state === 'dive' || d.state === 'down') return;
+      if (f.t < d.windAt) { // move to its ceiling slot
+        const v = d.moveV * dt / 1000, dx = d.sx - e.x, dy = d.sy - e.y, len = Math.hypot(dx, dy);
+        if (len <= v) { e.x = d.sx; e.y = d.sy; } else { e.x += (dx / len) * v; e.y += (dy / len) * v; }
+        return;
+      }
+      if (!d.state) { d.state = 'wind'; e.tele = true; if (d.needle) shootNeedle(f, e.x, e.y, d.needle); }
+      if (f.t >= d.diveAt) {
+        const p = f.player, tx = p.x, ty = f.arena.groundY - e.h / 2, len = Math.hypot(tx - e.x, ty - e.y) || 1;
+        Object.assign(e, { tele: false, harmless: false, vx: ((tx - e.x) / len) * d.speed, vy: ((ty - e.y) / len) * d.speed, floor: 'land', onLand: 'cloneLand' });
+        d.state = 'dive';
+        emit(f, 'dash');
+      }
+    },
+  },
+  cloneLand: { land(f, e) { Object.assign(e, { harmless: true, vx: 0, vy: 0, floor: null, onLand: null, life: e.age + 300 }); e.data.state = 'down'; } },
+  /** Soldier wasp (wasp S6/nests): hovers near the knight, dives for 8, rises again. 1 hit kills it. */
+  soldier: {
+    ent(f, e, dt) {
+      const d = e.data, p = f.player, a = f.arena, s = dt / 1000;
+      d.state ??= 'hover'; d.diveAt ??= f.t + 1200 + f.rng() * 800;
+      if (d.state === 'hover') {
+        const side = e.x < p.x ? -1 : 1, tx = p.x + side * 120, ty = a.groundY - 260, v = spd(f, 350) * s;
+        const dx = tx - e.x, dy = ty - e.y, len = Math.hypot(dx, dy);
+        if (len <= v) { e.x = tx; e.y = ty; } else { e.x += (dx / len) * v; e.y += (dy / len) * v; }
+        e.vx = 0; e.vy = 0;
+        if (f.t >= d.diveAt) { d.state = 'dive'; e.harmless = false; aimAt(f, e, 0, spd(f, 800)); }
+      } else if (d.state === 'dive') {
+        if (e.y + e.h / 2 >= a.groundY) { d.state = 'rise'; e.harmless = true; e.vx = 0; e.vy = -spd(f, 400); }
+      } else if (e.y <= a.groundY - 280) { d.state = 'hover'; e.vy = 0; d.diveAt = f.t + 1500 + f.rng() * 800; }
+      e.x = Math.max(a.minX + e.w / 2, Math.min(a.maxX - e.w / 2, e.x));
+    },
+  },
+  /** Paper nest on a wall (wasp 25%): a soldier every data.everyMs, respecting the cap. */
+  nest: {
+    ent(f, e, dt) {
+      e.data.timer = (e.data.timer ?? e.data.everyMs) - dt;
+      if (e.data.timer > 0) return;
+      e.data.timer += e.data.everyMs;
+      summonSoldiers(f, 1, e.x, e.y);
+    },
+  },
+  /** Stagger swarm (wasp): small bees fly about; the red-edged one is the boss (proxy). */
+  swarm: {
+    ent(f, e, dt) {
+      const a = f.arena;
+      e.data.turn = (e.data.turn ?? 0) - dt;
+      if (e.data.turn <= 0) { e.data.turn = 300; const ang = f.rng() * Math.PI * 2; e.vx = Math.cos(ang) * 260; e.vy = Math.sin(ang) * 260; }
+      if (e.x < a.minX + 30 || e.x > a.maxX - 30) e.vx = -Math.sign(e.x - (a.minX + a.maxX) / 2) * Math.abs(e.vx);
+      if (e.y < a.ceilY + 80 || e.y > a.groundY - 40) e.vy = -Math.sign(e.y - (a.ceilY + a.groundY) / 2) * Math.abs(e.vy);
     },
   },
   /** Wait until the knight is released (grab). */
@@ -447,6 +547,27 @@ export const STEPS = {
   },
 };
 
+/** One aimed needle from (x, y) (a clone's throw). */
+function shootNeedle(f, x, y, n) {
+  const e = spawn(f, { kind: 'needle', x, y, w: 30, h: 14, vx: 1, dmg: n.dmg ?? 10, floor: 'land', onLand: 'stick', wall: 'die', dieOnHit: true, clears: 'mark', ai: 'home', skillOnly: false, data: {} });
+  aimAt(f, e, 0, spd(f, n.speed ?? 900));
+}
+
+/** Soldier wasps (cap 3 per def.soldierCap), from the ceiling corners or (x, y). */
+export function summonSoldiers(f, n, x, y) {
+  const a = f.arena, cap = f.def.soldierCap ?? 3;
+  for (let i = 0; i < n && minionCount(f, 'soldier') < cap; i++) {
+    const sx = x ?? (i % 2 ? a.maxX - 60 : a.minX + 60);
+    spawn(f, { kind: 'soldier', tag: 'soldier', minion: true, ai: 'soldier', harmless: true, hp: 1, w: 50, h: 40, x: sx, y: y ?? a.ceilY + 60, dmg: 8, data: {}, look: { color: 0xe0b020 } });
+  }
+  emit(f, 'summon');
+}
+
+function shuffle(f, arr) {
+  for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(f.rng() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+  return arr;
+}
+
 /** Hitboxes along a segment (AABBs can't tilt): boxes of height h whose bottom is lift px above the path. */
 function segBoxes(f, x0, y0, x1, y1, h, lift, spec) {
   const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(len / 120));
@@ -463,6 +584,13 @@ function flyTarget(f, s) {
   const clampX = x => Math.max(a.minX + b.w / 2, Math.min(a.maxX - b.w / 2, x));
   if (to === 'ground') return [clampX(s.aim ? f.run.vars.aim?.x ?? b.x : b.x + (s.dx ?? 0) * b.facing), a.groundY];
   if (to === 'aimAbove') return [clampX(f.run.vars.aim?.x ?? b.x), a.groundY - (s.h ?? 450)];
+  if (to === 'corner') { // ceiling corner on the knight's side (wasp S2)
+    const left = f.player.x < (a.minX + a.maxX) / 2;
+    return [left ? a.minX + b.w / 2 + 40 : a.maxX - b.w / 2 - 40, a.ceilY + b.h + 20];
+  }
+  if (to === 'slot') return [f.run.vars.slot.x, f.run.vars.slot.y];
+  if (to === 'low') return [b.x, a.groundY];
+  if (to === 'besidePlayer') { const side = sign(b.x - f.player.x) || 1; return [clampX(f.player.x + side * (s.dx ?? 250)), a.groundY]; }
   if (to === 'ceil') return [s.x !== undefined ? clampX(s.x) : b.x, a.ceilY + b.h];
   if (to === 'above') return [clampX(f.player.x), s.y ?? def.slamY ?? def.hoverY];
   if (to === 'aim') return [clampX(f.run.vars.aim?.x ?? f.player.x), s.y ?? b.y];
@@ -515,3 +643,14 @@ export function healBoss(f, share) {
 }
 
 export { minionCount, endSkill, kill, sign, placeAttached, releaseHold };
+
+/** Wasp 25% "take the nest": a paper nest on each wall (6 hits), each sends a soldier every 8 s (cap 3). */
+PASSIVES.nests = {
+  start(f, p) {
+    const a = f.arena;
+    for (const x of [a.minX + 40, a.maxX - 40]) {
+      spawn(f, { kind: 'nest', tag: 'nest', ai: 'nest', harmless: true, persistent: true, hp: p.hp ?? 6, w: 80, h: 110, x, y: a.groundY - 300, data: { everyMs: p.everyMs ?? 8000 } });
+    }
+    emit(f, 'nests');
+  },
+};

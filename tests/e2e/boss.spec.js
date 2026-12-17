@@ -194,3 +194,37 @@ test.describe('boss 03 frog', () => {
     await page.keyboard.press('[');
   });
 });
+
+test.describe('boss 04 wasp', () => {
+  let errors;
+  test.beforeEach(async ({ page }) => { ({ errors } = await openGame(page, '?dev=1')); });
+  test.afterEach(() => expect(errors).toEqual([]));
+
+  test('is in the Boss menu, hovers and opens with the needle fan', async ({ page }) => {
+    await page.click('#bossBtn');
+    await expect(page.locator('[data-boss=wasp]')).toHaveText('Ảnh Châm Nhẫn Giả');
+    await page.click('[data-boss=wasp]');
+    await until(page, s => s.boss && s.boss.id === 'wasp' && s.boss.maxHp === 550);
+    await until(page, s => s.boss.ents.some(e => e.kind === 'needle'), null, 30000);
+  });
+
+  test('every skill can be forced and runs (S1–S7); clones split, nests grow at 25%', async ({ page }) => {
+    await page.keyboard.press('o');
+    await page.keyboard.press('g');
+    await until(page, s => s.boss && s.boss.id === 'wasp');
+    const expectSkill = async (n, id) => {
+      await page.keyboard.press(`Shift+Digit${n}`);
+      await until(page, (s, id) => s.boss.skill === id, id, 30000);
+    };
+    for (const [n, id] of [[1, 'stingerFan'], [2, 'diveSting'], [3, 'smokeVanish'], [5, 'venomMist']]) await expectSkill(n, id);
+    await expectSkill(4, 'cloneDive');
+    await until(page, s => s.boss.ents.filter(e => e.kind === 'clone').length === 2, null, 30000);
+    await page.keyboard.press(']');
+    await page.keyboard.press('4'); // phase 4: S6 and S7 join, nests grow
+    await until(page, s => s.boss.done.length === 3, null, 60000);
+    await until(page, s => s.boss.ents.filter(e => e.kind === 'nest').length === 2, null, 30000);
+    await expectSkill(6, 'alarmMark');
+    await expectSkill(7, 'parasiteSting');
+    await page.keyboard.press('[');
+  });
+});
