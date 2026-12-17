@@ -28,7 +28,7 @@ Tune in `src/logic.js` (`LAYERS`, `PLATFORMS`, `CONFIG`).
 
 ## Boss fights
 
-**Boss** button (top right) picks a boss and difficulty (Thường / Khó / Rực rỡ). In a fight the camera locks (scrollX 180) and the walls move to the view (arena x 180–1620); a bottom bar shows the boss HP with 75/50/25 marks. Rules and roster: `documents/bosses/`. Playable: training dummy, 01 beetle, 02 horsefly (its lance makes the knight bleed 2 HP/s; its mud slows running 35% and jumps 20%).
+**Boss** button (top right) picks a boss and difficulty (Thường / Khó / Rực rỡ). In a fight the camera locks (scrollX 180) and the walls move to the view (arena x 180–1620); a bottom bar shows the boss HP with 75/50/25 marks. Rules and roster: `documents/bosses/`. Playable: training dummy, 01 beetle, 02 horsefly (its lance makes the knight bleed 2 HP/s; its mud slows running 35% and jumps 20%), 03 frog (watch the blade glint: the dash comes 300 ms later; from 25% its hits poison 3 HP/s).
 Code: pure sim in `src/boss/` (`bossLogic.js`, `fight.js`, `steps.js`, defs in `src/boss/defs/`), Phaser view in `src/boss/view.js`. Art is greybox placeholder drawn in code.
 Dev tools with `?dev=1`: T/Y/U/I/O/P spawn the dummy / bosses 1–5, 1–4 jump to a phase, Shift+1..7 force a skill, G god mode, H hitboxes, `[` `]` timescale, R restart. `window.__boss.snapshot()` returns the fight state.
 

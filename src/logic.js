@@ -160,17 +160,29 @@ export function attackBox(x, bottom, facing, swingMs, prevMs = swingMs) {
 }
 
 /** Fresh combat state of the knight. */
-export const newCombat = () => ({ hp: CONFIG.maxHp, iUntil: 0, hurtUntil: 0, hurt: null, god: false, bleedUntil: 0, bleedDps: 0 });
+export const newCombat = () => ({ hp: CONFIG.maxHp, iUntil: 0, hurtUntil: 0, hurt: null, god: false, dots: {} });
 
-/** Bleeding (D-7): damage over time, refreshed (not stacked) by a new bleed. */
-export const BLEED = Object.freeze({ dps: 2, ms: 4000 });
+/** Damage over time (D-7, D-22): bleed (horsefly) and poison (frog); a new one refreshes its kind, never stacks. */
+export const DOTS = Object.freeze({ bleed: { dps: 2, ms: 4000 }, poison: { dps: 3, ms: 4000 } });
 export function applyStatus(pc, status, now) {
-  if (status?.kind !== 'bleed') return pc;
-  return { ...pc, bleedUntil: Math.max(pc.bleedUntil ?? 0, now + (status.ms ?? BLEED.ms)), bleedDps: status.dps ?? BLEED.dps };
+  const base = DOTS[status?.kind];
+  if (!base) return pc;
+  const cur = pc.dots?.[status.kind];
+  const until = Math.max(cur?.until ?? 0, now + (status.ms ?? base.ms));
+  return { ...pc, dots: { ...pc.dots, [status.kind]: { until, dps: status.dps ?? base.dps } } };
 }
-/** Bleed damage over dtMs ending at now. */
-export const bleedDamage = (pc, now, dtMs) =>
-  pc.god || !(now - dtMs < (pc.bleedUntil ?? 0)) ? 0 : (pc.bleedDps * Math.min(dtMs, pc.bleedUntil - (now - dtMs))) / 1000;
+/** Damage-over-time taken during the dtMs ending at now. */
+export function dotDamage(pc, now, dtMs) {
+  if (pc.god) return 0;
+  let n = 0;
+  for (const d of Object.values(pc.dots ?? {})) {
+    const from = now - dtMs;
+    if (from < d.until) n += (d.dps * Math.min(dtMs, d.until - from)) / 1000;
+  }
+  return n;
+}
+/** Kinds active at now (for the HUD and tests). */
+export const activeDots = (pc, now) => Object.keys(pc.dots ?? {}).filter(k => now < pc.dots[k].until);
 
 /**
  * Apply one boss hit to the knight. pc: newCombat() + { x, facing, mode }.

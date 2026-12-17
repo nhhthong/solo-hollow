@@ -2,11 +2,13 @@
 import dummy from './dummy.js';
 import beetle from './beetle.js';
 import horsefly from './horsefly.js';
+import frog from './frog.js';
 
 export const ROSTER = [
   { def: dummy, devKey: 'T' },
   { def: beetle, devKey: 'Y' },
   { def: horsefly, devKey: 'U' },
+  { def: frog, devKey: 'I' },
 ];
 
 export const byId = id => ROSTER.find(r => r.def.id === id)?.def;
