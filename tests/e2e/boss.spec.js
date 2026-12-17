@@ -128,3 +128,36 @@ test.describe('boss 01 beetle', () => {
     await until(page, s => s.boss.ents.some(e => e.kind === 'erupt'), null, 30000);
   });
 });
+
+test.describe('boss 02 horsefly', () => {
+  let errors;
+  test.beforeEach(async ({ page }) => { ({ errors } = await openGame(page, '?dev=1')); });
+  test.afterEach(() => expect(errors).toEqual([]));
+
+  test('is in the Boss menu, hovers and opens with the hammer slam', async ({ page }) => {
+    await page.click('#bossBtn');
+    await expect(page.locator('[data-boss=horsefly]')).toHaveText('Mòng Đồ Tể');
+    await page.click('[data-boss=horsefly]');
+    await until(page, s => s.boss && s.boss.id === 'horsefly' && s.boss.maxHp === 600 && s.boss.y === 330);
+    await until(page, s => s.boss.skill === 'hammerSlam', null, 30000);
+    await until(page, s => s.boss.ents.some(e => e.tag === 'column'));
+  });
+
+  test('every skill can be forced and runs (S1–S7), mud floods at 25%', async ({ page }) => {
+    await page.keyboard.press('u');
+    await page.keyboard.press('g');
+    await until(page, s => s.boss && s.boss.id === 'horsefly');
+    const expectSkill = async (n, id) => {
+      await page.keyboard.press(`Shift+Digit${n}`);
+      await until(page, (s, id) => s.boss.skill === id, id);
+    };
+    for (const [n, id] of [[1, 'hammerSlam'], [2, 'hammerSpin'], [3, 'hammerThrow'], [4, 'bloodLance'], [5, 'zigzagDash']]) await expectSkill(n, id);
+    await page.keyboard.press(']');
+    await page.keyboard.press('4'); // phase 4: S6 joins, S7 is forced once
+    await until(page, s => s.boss.done.length === 3, null, 60000);
+    await until(page, s => s.boss.ents.some(e => e.kind === 'mud'), null, 60000);
+    await page.keyboard.press('[');
+    await expectSkill(6, 'eggCeiling');
+    await until(page, s => s.boss.ents.some(e => e.kind === 'egg'), null, 30000);
+  });
+});

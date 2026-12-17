@@ -10,7 +10,7 @@ export function knightRect(x, bottom = 595) {
 
 /**
  * Run a fight. opts: { def, seed, difficulty, x (knight), god, swingEvery (ms, 0 = never), follow (walk to the boss),
- * ms (max), dt, until(f, ctx) }. Returns { f, ctx } where ctx tracks the knight and every event.
+ * ms (max), dt, until(f, ctx), spearBottom(f) (feet y of the swing) }. Returns { f, ctx } where ctx tracks the knight and every event.
  */
 export function simulate(opts) {
   const f = createFight(opts.def, { seed: opts.seed ?? 1, difficulty: opts.difficulty });
@@ -35,7 +35,7 @@ export function simulate(opts) {
     if (opts.swingEvery && f.t - ctx.swingAt >= opts.swingEvery) { ctx.swingId++; ctx.swingAt = f.t; ctx.prevMs = 0; }
     const swingMs = f.t - ctx.swingAt;
     if (swingMs < 400) {
-      spear = attackBox(ctx.x, 595, facing, swingMs, ctx.prevMs);
+      spear = attackBox(ctx.x, opts.spearBottom?.(f) ?? 595, facing, swingMs, ctx.prevMs);
       ctx.prevMs = swingMs;
     }
     const player = { ...knightRect(ctx.x), facing, mode: opts.block ? 'blockHold' : 'idle', ...opts.knight?.(f, ctx) };

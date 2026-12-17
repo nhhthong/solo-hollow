@@ -214,6 +214,86 @@ export const STEPS = {
       spawnSpec(f, { ...t, at: e.x });
     },
   },
+  /** Fly straight to a point: to = hover | ground | ceil | above (the knight) | aim (last lock) | {x, y}. y is the body bottom. */
+  fly: {
+    start(f, s, st) {
+      st.ms = 0;
+      if (s.hit) st.box = attachHit(f, s.hit);
+      if (s.pose !== undefined) f.boss.pose = s.pose;
+      f.boss.air = true; f.boss.falling = false; f.boss.vx = 0; f.boss.vy = 0;
+    },
+    update(f, s, st, dt) {
+      const b = f.boss, [tx, ty] = flyTarget(f, s);
+      st.ms += dt;
+      const v = spd(f, s.speed ?? 700) * dt / 1000, dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy);
+      if (Math.abs(dx) > 4) b.facing = Math.sign(dx);
+      if (d <= v) { b.x = tx; b.y = ty; } else { b.x += (dx / d) * v; b.y += (dy / d) * v; }
+      if (s.ms !== undefined) return st.ms >= s.ms; // timed: keep tracking for ms
+      return d <= v;
+    },
+    end(f, s, st) {
+      if (st.box) kill(f, st.box);
+      if (s.pose !== undefined) f.boss.pose = null;
+      if (s.to === 'ground') { f.boss.y = f.arena.groundY; emit(f, 'slam', { x: f.boss.x }); }
+    },
+  },
+  /** Choose where to strike. track 'moving' (horsefly): a knight standing still ≥ 400 ms is missed by 0–150 px. */
+  lock: {
+    start(f, s) {
+      const p = f.player, b = f.boss, a = f.arena;
+      let x = p.x;
+      const tracked = !(s.track === 'moving' && p.still >= 400);
+      if (!tracked) x += (f.rng() < 0.5 ? -1 : 1) * f.rng.range(0, 150);
+      x = Math.max(a.minX + b.w / 2, Math.min(a.maxX - b.w / 2, x));
+      f.run.vars.aim = { x, y: (p.top + p.bottom) / 2 };
+      for (const e of f.ents) if (e.tag === (s.marker ?? 'column')) { e.x = x; e.ai = null; }
+      emit(f, 'lock', { x, tracked });
+    },
+  },
+  /** Dash in a straight line toward the aim (or the knight) for dist px; stops at the floor and walls. */
+  lunge: {
+    start(f, s, st) {
+      const b = f.boss, aim = f.run.vars.aim ?? { x: f.player.x, y: (f.player.top + f.player.bottom) / 2 };
+      const ty = Math.min(f.arena.groundY, aim.y + b.h / 2), dx = aim.x - b.x, dy = ty - b.y, d = Math.hypot(dx, dy) || 1;
+      st.ux = dx / d; st.uy = dy / d; st.left = s.dist ?? d;
+      if (Math.abs(dx) > 4) b.facing = Math.sign(dx);
+      b.air = true; b.falling = false;
+      if (s.hit) st.box = attachHit(f, s.hit);
+      emit(f, 'dash');
+    },
+    update(f, s, st, dt) {
+      const b = f.boss, a = f.arena, v = Math.min(st.left, spd(f, s.speed) * dt / 1000);
+      b.x += st.ux * v; b.y += st.uy * v; st.left -= v;
+      const half = b.w / 2;
+      const stop = b.y >= a.groundY || b.x - half <= a.minX || b.x + half >= a.maxX || (s.until === 'hit' && f.run.hit);
+      b.y = Math.min(a.groundY, b.y);
+      b.x = Math.max(a.minX + half, Math.min(a.maxX - half, b.x));
+      return st.left <= 0 || stop;
+    },
+    end(f, s, st) { if (st.box) kill(f, st.box); },
+  },
+  /** Wait until no entity with this tag is left (e.g. a thrown hammer comes back). */
+  waitTag: { update(f, s) { return !f.ents.some(e => e.tag === s.tag && !e.dead); } },
+  /** Start a background effect for the rest of the fight. */
+  startPassive: { start(f, s) { if (f.passives?.[s.id]) return; (f.passives ??= {})[s.id] = { on: true }; PASSIVES[s.id]?.start?.(f, s); } },
+  /** Entity AI: boomerang out low to the far wall, back high to the boss, caught there. */
+  boomerang: {
+    ent(f, e, dt) {
+      const d = e.data, a = f.arena;
+      if (!d.back) {
+        e.vx = e.dir * spd(f, d.speed);
+        if (e.x - e.w / 2 <= a.minX || e.x + e.w / 2 >= a.maxX) {
+          d.back = true; e.y = a.groundY - d.high; emit(f, 'hammerTurn');
+        }
+      } else {
+        const dx = f.boss.x - e.x;
+        e.vx = Math.sign(dx) * spd(f, d.speed);
+        if (Math.abs(dx) < spd(f, d.speed) * dt / 1000 + 10) { kill(f, e); emit(f, 'catch'); }
+      }
+    },
+  },
+  /** Landing hook: start crawling. */
+  crawlOnLand: { land(f, e) { e.ai = 'crawl'; e.harmless = false; } },
   /** Wait until the knight is released (grab). */
   holdWait: { update(f) { return !f.hold; } },
   /** Grab bookkeeping (used by hurtPlayer when a grab hitbox lands). */
@@ -251,6 +331,49 @@ export const STEPS = {
         releaseHold(f, { dmg: dmgOf(f, (t.dmg ?? 0) * h.mul), sourceX: h.x + (left ? 10 : -10), knock: { dist, ms: t.ms ?? 300, vy: t.vy } });
       } else releaseHold(f, t ? { dmg: dmgOf(f, (t.dmg ?? 0) * h.mul), knock: t } : null);
     },
+  },
+};
+
+function flyTarget(f, s) {
+  const b = f.boss, a = f.arena, def = f.def;
+  const to = s.to ?? 'hover';
+  const clampX = x => Math.max(a.minX + b.w / 2, Math.min(a.maxX - b.w / 2, x));
+  if (to === 'ground') return [clampX(s.aim ? f.run.vars.aim?.x ?? b.x : b.x + (s.dx ?? 0) * b.facing), a.groundY];
+  if (to === 'ceil') return [s.x !== undefined ? clampX(s.x) : b.x, a.ceilY + b.h];
+  if (to === 'above') return [clampX(f.player.x), s.y ?? def.slamY ?? def.hoverY];
+  if (to === 'aim') return [clampX(f.run.vars.aim?.x ?? f.player.x), s.y ?? b.y];
+  if (typeof to === 'object') return [clampX(to.x), to.y];
+  return [b.x, def.hoverY];
+}
+
+/* Mud (horsefly S7): one half of the arena floods, alternating every cycleMs with a 1000 ms bubble warning. */
+PASSIVES.mud = {
+  start(f, s) {
+    const c = f.def.mud;
+    f.mud = { side: f.player.x < (f.arena.minX + f.arena.maxX) / 2 ? -1 : 1, next: f.t + c.warnMs, active: null }; // floods under the knight first
+  },
+  tick(f, p, dt) {
+    const m = f.mud, c = f.def.mud, a = f.arena, mid = (a.minX + a.maxX) / 2;
+    if (!m) return;
+    const half = side => (side < 0 ? [a.minX, mid] : [mid, a.maxX]);
+    if (f.t >= m.next - c.warnMs && m.warned !== m.next) { // bubbles over the half about to flood
+      m.warned = m.next;
+      const [l, r] = half(m.side);
+      spawn(f, { kind: 'zone', tag: 'bubbles', x: (l + r) / 2, y: a.groundY - 8, w: r - l, h: 16, harmless: true, life: c.warnMs, persistent: true });
+    }
+    if (f.t >= m.next) {
+      m.active = m.side; m.side = -m.side; m.next = f.t + c.cycleMs;
+      for (const e of f.ents) if (e.tag === 'mud') kill(f, e);
+      const [l, r] = half(m.active);
+      spawn(f, { kind: 'mud', tag: 'mud', x: (l + r) / 2, y: a.groundY - 10, w: r - l, h: 20, harmless: true, persistent: true });
+      emit(f, 'mud', { side: m.active });
+    }
+    const [l, r] = half(m.active);
+    if (m.active && f.player.x >= l && f.player.x <= r && f.player.bottom >= a.groundY - 2) f.slow = c.slow;
+    for (const e of f.ents) if (e.tag === c.diverTag) { // larvae dive in the mud: only a snorkel shows, they lunge harder
+      e.submerged = m.active && e.x >= l && e.x <= r && e.onFloor;
+      e.dmg = dmgOf(f, e.submerged ? c.diveDmg : e.data.dmg);
+    }
   },
 };
 

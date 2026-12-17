@@ -5,7 +5,7 @@ import { ROSTER, byId } from './defs/index.js';
 
 const DEPTH = { boss: 4.8, ents: 6, debug: 25, hud: 30 };
 const BAR = { w: 880, h: 16, y: 676 };
-const ENT_COLORS = { shot: 0xe8d6a0, rock: 0x8c7b6a, egg: 0xd8e8b0, minion: 0x9a8a6a, zone: 0xff9a2e, hitbox: 0xffffff };
+const ENT_COLORS = { shot: 0xe8d6a0, rock: 0x8c7b6a, egg: 0xd8e8b0, minion: 0x9a8a6a, zone: 0xff9a2e, hitbox: 0xffffff, mud: 0x4a2c1c, maggot: 0xe8e0c0 };
 const dark = (c, k = 0.55) => ((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 255) * k) << 8) | ((c & 255) * k);
 
 export class BossArena {
@@ -17,6 +17,7 @@ export class BossArena {
     this.debug = false;
     this.timescale = 1;
     this.flashUntil = 0;
+    this.lockUntil = 0;
     this.g = scene.add.graphics().setDepth(DEPTH.boss);
     this.ge = scene.add.graphics().setDepth(DEPTH.ents);
     this.gd = scene.add.graphics().setDepth(DEPTH.debug);
@@ -104,6 +105,8 @@ export class BossArena {
     if (e.type === 'bossHit') this.flashUntil = sc.gt + 70;
     if (e.type === 'wallHit' || e.type === 'land') sc.cameras.main.shake(140, 0.004);
     if (e.type === 'transform') sc.cameras.main.shake(400, 0.006);
+    if (e.type === 'lock') this.lockUntil = sc.gt + 200;
+    if (e.type === 'slam') sc.cameras.main.shake(140, 0.005);
     if (e.type === 'dead') this.finish('win');
   }
 
@@ -118,11 +121,15 @@ export class BossArena {
     if (alpha > 0) {
       const left = s.x - s.w / 2, top = s.y - s.h;
       if (s.tele) g.lineStyle(8, TELE_COLORS[s.tele] ?? TELE_COLORS.normal, 0.9).strokeRoundedRect(left - 6, top - 6, s.w + 12, s.h + 12, 18);
-      g.fillStyle(flash ? 0xffffff : s.state === 'stagger' ? 0x6a6a72 : color, alpha).fillRoundedRect(left, top, s.w, s.h, 16);
-      g.fillStyle(dark(color), alpha).fillRoundedRect(left + 10, top + s.h * 0.55, s.w - 20, s.h * 0.4, 12);
-      const ex = s.x + s.facing * (s.w / 2 - 26), ey = top + s.h * 0.22;
-      g.fillStyle(accent, alpha).fillTriangle(ex, ey - 14, ex, ey + 14, ex + s.facing * 34, ey);
-      g.fillStyle(s.state === 'stagger' ? 0x888888 : 0xff5a3a, alpha).fillCircle(s.x + s.facing * (s.w / 2 - 44), ey, 7);
+      const body = flash ? 0xffffff : s.state === 'stagger' ? 0x6a6a72 : color;
+      if (f.def.flying) this.drawFlyer(s, look, body, alpha);
+      else {
+        g.fillStyle(body, alpha).fillRoundedRect(left, top, s.w, s.h, 16);
+        g.fillStyle(dark(color), alpha).fillRoundedRect(left + 10, top + s.h * 0.55, s.w - 20, s.h * 0.4, 12);
+        const ex = s.x + s.facing * (s.w / 2 - 26), ey = top + s.h * 0.22;
+        g.fillStyle(accent, alpha).fillTriangle(ex, ey - 14, ex, ey + 14, ex + s.facing * 34, ey);
+        g.fillStyle(s.state === 'stagger' ? 0x888888 : 0xff5a3a, alpha).fillCircle(s.x + s.facing * (s.w / 2 - 44), ey, 7);
+      }
       if (s.dmgMul > 1) g.lineStyle(3, 0x9ef0ff, 0.8).strokeRoundedRect(left, top, s.w, s.h, 16);
       if (s.state === 'stagger') for (let i = 0; i < 3; i++) {
         const a = sc.gt / 300 + (i * Math.PI * 2) / 3;
@@ -134,6 +141,13 @@ export class BossArena {
       const c = e.look?.color ?? ENT_COLORS[e.kind] ?? 0xcccccc;
       const r = entRect(e);
       if (e.attached) { ge.fillStyle(c, 0.18).fillRect(r.left, r.top, e.w, e.h); continue; } // effect area (e.g. a sound cone)
+      if (e.submerged) { ge.fillStyle(c, 1).fillRect(e.x - 4, f.arena.groundY - 34, 8, 26); continue; } // only the snorkel shows in mud
+      if (e.kind === 'mud') { // flooded half of the floor (S7)
+        const fy = f.arena.groundY, ripple = Math.sin(sc.gt / 220) * 3;
+        ge.fillStyle(c, 0.85).fillRect(r.left, fy - 22 + ripple, e.w, 50);
+        ge.fillStyle(0x8a5a2a, 0.9).fillRect(r.left, fy - 24 + ripple, e.w, 4);
+        continue;
+      }
       if (e.kind === 'zone') { // ground marker; takes the boss's telegraph colour while it winds up off screen
         ge.fillStyle(s.tele ? TELE_COLORS[s.tele] : TELE_COLORS.zone, s.tele ? 0.75 : 0.4).fillEllipse(e.x, e.y, e.w, e.h);
         continue;
@@ -152,6 +166,22 @@ export class BossArena {
     }
     this.drawBar(s);
     this.drawDebug(s);
+  }
+
+  /** Greybox flyer (horsefly): wings, ellipse body, compound eyes that flash on a lock, hammer unless thrown. */
+  drawFlyer(s, look, body, alpha) {
+    const g = this.g, sc = this.scene, top = s.y - s.h, cy = s.y - s.h / 2;
+    const flap = Math.sin(sc.gt / 30) * 0.5 + 0.5;
+    g.fillStyle(0xdde8f0, 0.25 * alpha).fillEllipse(s.x - s.facing * 30, top + 10 - flap * 20, 150, 50 + flap * 20);
+    g.fillStyle(body, alpha).fillEllipse(s.x, cy, s.w, s.h);
+    g.fillStyle(dark(body), alpha).fillEllipse(s.x - s.facing * 30, cy + 20, s.w * 0.55, s.h * 0.5);
+    const lit = sc.gt < this.lockUntil, eye = lit ? 0xffffff : look.eyes ?? 0x40e0a0;
+    for (const k of [0, 1]) g.fillStyle(eye, alpha).fillCircle(s.x + s.facing * (s.w / 2 - 34 - k * 30), top + 40, 22);
+    if (!s.flags.unarmed) { // hammer: handle + rusty head under the body
+      const hx = s.x + s.facing * 70;
+      g.fillStyle(0x5a3a22, alpha).fillRect(hx - 5, cy - 20, 10, 110);
+      g.fillStyle(look.accent ?? 0x8b2a1a, alpha).fillRect(hx - 45, cy + 60, 90, 70);
+    }
   }
 
   drawBar(s) {
