@@ -1,4 +1,4 @@
-import { CONFIG, ANIMS, SHEETS, LAYERS, initialState, step, applyDamage, hpFraction } from './logic.js';
+import { CONFIG, ANIMS, SHEETS, LAYERS, initialState, step, applyDamage, hpFraction, newCombat, resolveHit, attackBox } from './logic.js';
 
 const W = CONFIG.width, H = CONFIG.height, WW = CONFIG.worldWidth, G = CONFIG.groundY;
 const D = { fogFar: 1, fogNear: 4.5, player: 5, embers: 7, bokeh: 19, frame: 20, glow: 21, vignette: 22, hud: 30 };
@@ -93,6 +93,11 @@ export class MainScene extends Phaser.Scene {
 
     this.hp = this.saved.hp ?? CONFIG.maxHp;
     this.hpShown = this.hp;      // trailing "recent damage" bar
+    this.gt = 0;                 // game clock: sum of the (smoothed) frame deltas, the clock physics and anims run on
+    this.combat = newCombat();   // i-frames and the "bị khống chế" lock; hp lives in this.hp
+    this.swingId = 0;
+    this.swingStart = 0;
+    this.swingPrevMs = 0;
     this.buildHud();
 
     this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,UP,SPACE,A,D,W,J,K');
@@ -292,6 +297,32 @@ export class MainScene extends Phaser.Scene {
     return this.hp;
   }
 
+  /** A boss hit (see resolveHit in logic.js). Returns whether it landed. */
+  hit(hit) {
+    const p = this.player, now = this.gt;
+    const pc = { ...this.combat, hp: this.hp, x: p.x, facing: this.state.facing, mode: this.state.mode, god: !!this.god };
+    const r = resolveHit(pc, hit, now);
+    if (!r.applied) return false;
+    const { hp, ...combat } = r.pc;
+    this.combat = combat;
+    if (r.dmg > 0) {
+      this.hp = hp;
+      p.setTintFill(r.blocked ? 0xffe9a0 : 0xffffff);
+      this.time.delayedCall(70, () => p.clearTint());
+      this.cameras.main.shake(120, r.blocked ? 0.002 : 0.005);
+      this.drawHp();
+    }
+    if (this.hp <= 0) this.events.emit('playerDead');
+    return true;
+  }
+
+  /** Spear rect this frame, or null (prev swing time makes slow frames still count). */
+  spear() {
+    if (this.state.mode !== 'attack') return null;
+    const p = this.player, ms = this.gt - this.swingStart;
+    return attackBox(p.x, p.body.bottom, this.state.facing, ms, this.swingPrevMs);
+  }
+
   heal(amount) {
     this.hp = Math.min(CONFIG.maxHp, this.hp + amount);
     this.hpShown = Math.max(this.hpShown, this.hp);
@@ -330,11 +361,17 @@ export class MainScene extends Phaser.Scene {
 
     const p = this.player;
     const prev = this.state;
+    const c = this.combat;
+    const gt = this.gt += delta;
+    const hurt = gt < c.hurtUntil ? c.hurt : null;
     const next = step(prev, this.readInput(), {
       onGround: p.body.blocked.down,
       vy: p.body.velocity.y,
       animDone: this.animDone,
+      hurt,
+      dead: this.hp <= 0,
     });
+    if (hurt && hurt.vy !== null) c.hurt = { ...hurt, vy: null }; // launch once, then gravity
     p.setVelocityX(next.vx);
     if (next.vy !== null) p.setVelocityY(next.vy);
     p.setFlipX(next.facing < 0);
@@ -344,9 +381,22 @@ export class MainScene extends Phaser.Scene {
       this.animDone = false;
       p.play(next.mode);
     }
+    if (next.mode === 'attack' && (prev.mode !== 'attack' || restart)) {
+      this.swingId++;
+      this.swingStart = gt;
+      this.swingPrevMs = -1;
+    }
     this.state = next;
+    p.setAngle(next.mode === 'dead' ? -90 * next.facing : 0);
+    p.setAlpha(gt < c.iUntil && next.mode !== 'dead' ? (Math.floor(gt / 80) % 2 ? 0.35 : 1) : 1);
 
     this.shadow.setPosition(p.x, p.body.bottom).setAlpha(p.body.blocked.down ? 0.4 : 0);
+    this.endFrame(gt);
+  }
+
+  /** Remember this frame's swing time; call after everything that read spear() this frame. */
+  endFrame(time) {
+    if (this.state.mode === 'attack') this.swingPrevMs = time - this.swingStart;
   }
 
   snapshot() {
@@ -366,6 +416,8 @@ export class MainScene extends Phaser.Scene {
       cameraX: cam.scrollX,
       bounds: { min: this.physics.world.bounds.left, max: this.physics.world.bounds.right },
       hp: this.hp, hpShown: this.hpShown, hpFillW: this.hpFillW,
+      iframes: this.gt < this.combat.iUntil, hurt: this.state.mode === 'hurt', alpha: p.alpha,
+      swingId: this.swingId, spear: this.spear(),
       hud: { x: this.hud.x, y: this.hud.y, depth: this.hud.depth, scroll: this.hud.scrollFactorX },
       embers: this.embers.getAliveParticleCount(), bokeh: this.bokeh.getAliveParticleCount(),
       wind: this.wind,

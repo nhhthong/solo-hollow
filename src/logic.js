@@ -27,6 +27,8 @@ export const ANIMS = Object.freeze({
   blockIn: { sheet: 'block', start: 0, end: 3, rate: 18, repeat: 0 },
   blockHold: { sheet: 'block', start: 4, end: 4, rate: 1, repeat: 0 },
   blockOut: { sheet: 'block', start: 5, end: 5, rate: 12, repeat: 0 },
+  hurt: { sheet: 'jump', start: 4, end: 4, rate: 1, repeat: 0 },
+  dead: { sheet: 'jump', start: 4, end: 4, rate: 1, repeat: 0 },
 });
 
 export const SHEETS = ['idle', 'attack', 'block', 'jump'];
@@ -66,6 +68,9 @@ const BLOCK_MODES = new Set(['blockIn', 'blockHold']);
  * returns { mode, facing, vx, vy|null } — vy is null when the velocity should not change.
  */
 export function step(prev, input, env) {
+  if (env.dead) return { mode: 'dead', facing: prev.facing, vx: 0, vy: null };
+  // Bị khống chế (D-5): input is ignored, the hit decides the velocity.
+  if (env.hurt) return { mode: 'hurt', facing: prev.facing, vx: env.hurt.vx, vy: env.hurt.vy ?? null };
   const dir = input.left && !input.right ? -1 : input.right && !input.left ? 1 : 0;
   const { onGround, animDone } = env;
   let facing = prev.facing;
@@ -120,4 +125,55 @@ export function stickInput(dx, dy, radius, dead = 0.3) {
     up: ny < -0.65 && Math.abs(nx) < 0.85,
     kx, ky,
   };
+}
+
+/*
+ * Combat (M0). Decisions D-5, D-6, D-8, D-10 in .work/notes.md.
+ * attackBox.top/bottom: px above the feet; attackBox.reach0: px in front of the body centre where it starts.
+ */
+export const COMBAT = Object.freeze({
+  playerHit: 10,
+  attackBox: { w: 110, h: 90, top: 140, reach0: 16 },
+  attackActive: [120, 200], // ms after the swing starts (attack anim: 6 frames at 16 fps = 375 ms)
+  iframesMs: 900,
+});
+
+export const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+/**
+ * World rect of the spear while the swing is active, else null.
+ * prevMs: swing time at the previous frame, so a slow frame that jumps over the 80 ms window still hits.
+ */
+export function attackBox(x, bottom, facing, swingMs, prevMs = swingMs) {
+  const [a, b] = COMBAT.attackActive;
+  if (swingMs < a || prevMs >= b) return null;
+  const { w, h, top, reach0 } = COMBAT.attackBox;
+  const left = facing > 0 ? x + reach0 : x - reach0 - w;
+  return { left, right: left + w, top: bottom - top, bottom: bottom - top + h };
+}
+
+/** Fresh combat state of the knight. */
+export const newCombat = () => ({ hp: CONFIG.maxHp, iUntil: 0, hurtUntil: 0, hurt: null, god: false });
+
+/**
+ * Apply one boss hit to the knight. pc: newCombat() + { x, facing, mode }.
+ * hit: { dmg, sourceX, unblockable, knock: { dist, vy, ms }, ignoreIframes, noIframes }
+ * A shield (blockHold) only stops blockable hits coming from the side the knight faces.
+ * Returns { pc, applied, blocked, dmg }.
+ */
+export function resolveHit(pc, hit, now) {
+  if (pc.hp <= 0 || (!hit.ignoreIframes && now < pc.iUntil)) return { pc, applied: false, blocked: false, dmg: 0 };
+  const side = Math.sign(hit.sourceX - pc.x);
+  const blocked = pc.mode === 'blockHold' && !hit.unblockable && (side === 0 || side === pc.facing);
+  const dmg = pc.god ? 0 : (blocked ? hit.dmg * CONFIG.blockDamageFactor : hit.dmg);
+  const next = { ...pc, hp: applyDamage(pc.hp, dmg, 'hit') };
+  if (!hit.noIframes) next.iUntil = now + COMBAT.iframesMs;
+  if (hit.knock) {
+    const k = blocked ? 0.5 : 1;
+    const ms = hit.knock.ms * k;
+    const dir = Math.sign(pc.x - hit.sourceX) || -pc.facing;
+    next.hurt = { vx: dir * (hit.knock.dist * k) / (ms / 1000), vy: blocked ? null : (hit.knock.vy ?? null) };
+    next.hurtUntil = now + ms;
+  }
+  return { pc: next, applied: true, blocked, dmg };
 }
