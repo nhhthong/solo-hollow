@@ -289,3 +289,42 @@ test.describe('touch controls (landscape)', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe('combat (M0)', () => {
+  let errors;
+  test.beforeEach(async ({ page }) => { ({ errors } = await openGame(page)); });
+  test.afterEach(() => expect(errors).toEqual([]));
+
+  test('a boss hit knocks the knight back, locks control and grants blinking i-frames', async ({ page }) => {
+    const x0 = (await state(page)).x;
+    const landed = await page.evaluate(x => window.__ak.scene.hit({ dmg: 18, sourceX: x + 100, knock: { dist: 150, vy: -900, ms: 400 } }), x0);
+    expect(landed).toBe(true);
+    await until(page, s => s.hurt && s.iframes);
+    const again = await page.evaluate(x => window.__ak.scene.hit({ dmg: 18, sourceX: x + 100 }), x0);
+    expect(again).toBe(false); // i-frames
+    await until(page, (s, x) => !s.hurt && !s.iframes && s.onGround && s.x < x - 100, x0);
+    const s = await state(page);
+    expect(s.hp).toBe(82);
+    expect(s.alpha).toBe(1);
+  });
+
+  test('J swings the spear: the hitbox appears in front during the swing', async ({ page }) => {
+    await page.evaluate(() => { window.__spear = []; const sc = window.__ak.scene;
+      sc.events.on('postupdate', () => { const b = sc.spear(); if (b) window.__spear.push(b); }); });
+    const s0 = await state(page);
+    await page.keyboard.press('j');
+    await until(page, (s, id) => s.swingId > id && s.mode !== 'attack', s0.swingId);
+    const boxes = await page.evaluate(() => window.__spear);
+    expect(boxes.length).toBeGreaterThan(0);
+    expect(boxes[0].left).toBeGreaterThan(s0.x);
+  });
+
+  test('at 0 HP the knight falls and stops', async ({ page }) => {
+    await page.evaluate(() => window.__ak.scene.hit({ dmg: 999, sourceX: 0 }));
+    await until(page, s => s.mode === 'dead');
+    await page.keyboard.down('ArrowRight');
+    await page.waitForTimeout(400);
+    await page.keyboard.up('ArrowRight');
+    expect((await state(page)).vx).toBe(0);
+  });
+});
