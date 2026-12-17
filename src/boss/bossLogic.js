@@ -59,7 +59,7 @@ export function applyMutation(def, threshold) {
   const skills = { ...def.skills };
   if (m.type === 'add') skills[m.skill] = def.extraSkills[m.skill];
   if (m.type === 'upgrade') skills[m.skill] = deepMerge(skills[m.skill], m.patch);
-  for (const [id, patch] of Object.entries(m.patches ?? {})) skills[id] = deepMerge(skills[id], patch);
+  for (const [id, patch] of Object.entries(m.patches ?? {})) if (skills[id]) skills[id] = deepMerge(skills[id], patch);
   return { ...def, skills, mods: { ...def.mods, ...m.plus }, applied: [...(def.applied ?? []), threshold] };
 }
 

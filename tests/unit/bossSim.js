@@ -1,5 +1,5 @@
 // Headless knight for boss-fight tests: stands, pokes with the spear, optionally takes hits.
-import { createFight, tick, snapshot } from '../../src/boss/fight.js';
+import { createFight, tick, snapshot, startSkill as startSkillFn } from '../../src/boss/fight.js';
 import { newCombat, resolveHit, attackBox, CONFIG } from '../../src/logic.js';
 
 const W = CONFIG.body.width * CONFIG.scale, H = CONFIG.body.height * CONFIG.scale;
@@ -14,10 +14,11 @@ export function knightRect(x, bottom = 595) {
  */
 export function simulate(opts) {
   const f = createFight(opts.def, { seed: opts.seed ?? 1, difficulty: opts.difficulty });
+  opts.setup?.(f);
   const dt = opts.dt ?? 16;
   const ctx = { x: opts.x ?? 500, pc: { ...newCombat(), god: !!opts.god }, events: [], swingId: 0, swingAt: -1e9, prevMs: 0, hits: [] };
   const hitPlayer = hit => {
-    const r = resolveHit(ctx.pc, hit, f.t);
+    const r = resolveHit({ ...ctx.pc, x: ctx.x, facing: Math.sign(f.boss.x - ctx.x) || 1, mode: opts.block ? 'blockHold' : 'idle' }, hit, f.t);
     ctx.pc = r.pc;
     if (r.applied) ctx.hits.push({ t: f.t, ...hit, blocked: r.blocked, dmg: r.dmg });
     return r.applied;
@@ -37,7 +38,7 @@ export function simulate(opts) {
       spear = attackBox(ctx.x, 595, facing, swingMs, ctx.prevMs);
       ctx.prevMs = swingMs;
     }
-    const player = { ...knightRect(ctx.x), facing, mode: 'idle' };
+    const player = { ...knightRect(ctx.x), facing, mode: opts.block ? 'blockHold' : 'idle', ...opts.knight?.(f, ctx) };
     if (f.hold) Object.assign(player, knightRect(f.hold.x, f.hold.y));
     const ev = tick(f, dt, { player, spear, swingId: ctx.swingId, hitPlayer });
     ctx.events.push(...ev.map(e => ({ t: f.t, ...e })));
@@ -48,3 +49,21 @@ export function simulate(opts) {
 }
 
 export const countEv = (ctx, type) => ctx.events.filter(e => e.type === type).length;
+
+/** Force one skill (after optional thresholds) and run until it ends. */
+export function runSkill(def, id, opts = {}) {
+  let started = false;
+  return simulate({
+    def, ms: 15000, ...opts,
+    setup: f => {
+      f.boss.state = 'idle'; f.boss.until = 0; f.forced = null; f.idleUntil = 1e9;
+      for (const t of opts.thresholds ?? []) { f.pending.push(t); }
+      if (opts.bossX) f.boss.x = opts.bossX;
+      opts.setup?.(f);
+    },
+    until: (f, ctx) => {
+      if (!started && !f.pending.length && f.boss.state === 'idle') { startSkillFn(f, id); started = true; return false; }
+      return started && !f.run && !f.hold;
+    },
+  });
+}

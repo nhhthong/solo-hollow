@@ -23,3 +23,6 @@ D-16 | 2026-12-18 | decision | T-8,bosses | Đòn boss là timeline các bước
 N-4 | 2026-12-18 | note | T-8,gotcha | Thực thể sinh ra trong frame này không được cộng tuổi/di chuyển ở chính frame đó, nếu không cảnh báo (warn) ngắn đi 1 frame.
 D-17 | 2026-12-18 | decision | T-9,bosses,M0 | Menu chọn boss, độ khó và màn thắng/thua làm bằng HTML phủ trên #stage (không vẽ trong canvas): bấm được trên mobile cùng tay cầm ảo, test bằng locator. Rejected: UI trong Phaser.
 D-18 | 2026-12-18 | decision | T-9,bosses | Phím dev T gọi hình nộm luyện tập (ngoài roster 5 boss); Y U I O P giữ cho boss 1–5 như README §3.
+D-19 | 2026-12-18 | decision | T-14,beetle | Boss đi bộ giữa các skill (def.walk: tiến tới khi xa hơn 300 px) để S2 (near) có lúc dùng được; README không nói boss di chuyển lúc nghỉ. Rejected: đứng yên chờ (S2 gần như không bao giờ được chọn).
+D-20 | 2026-12-18 | decision | T-14,beetle | Thực thể có warn đứng yên tới khi “armed” (mảnh vỏ treo ở trần, vùng cam dưới sàn) rồi mới rơi; nerf −30% S6 làm bằng skill.dmgMul. Rejected: tính lại số dmg trong patch (dễ lệch khi đổi số gốc).
+N-5 | 2026-12-18 | note | T-14,gotcha,e2e | Headless ~7 fps + delta làm mượt ⇒ 3 lần biến hình (3×1.4 s game) mất ~35 s thật; e2e bật timescale 2× (phím ]) quanh đoạn đó.
