@@ -5,7 +5,8 @@ import { ROSTER, byId } from './defs/index.js';
 
 const DEPTH = { boss: 4.8, ents: 6, debug: 25, hud: 30 };
 const BAR = { w: 880, h: 16, y: 676 };
-const ENT_COLORS = { shot: 0xe8d6a0, rock: 0x8c7b6a, egg: 0xd8e8b0, minion: 0x9a8a6a, zone: 0xff9a2e, hitbox: 0xffffff, mud: 0x4a2c1c, maggot: 0xe8e0c0 };
+const ENT_COLORS = { shot: 0xe8d6a0, rock: 0x8c7b6a, egg: 0xd8e8b0, minion: 0x9a8a6a, zone: 0xff9a2e, hitbox: 0xffffff, mud: 0x4a2c1c, maggot: 0xe8e0c0,
+  line: 0xf4f8ff, sweep: 0xf4f8ff, puddle: 0x6ac020, glob: 0x8ae03a, ring: 0xc8e0ff, drop: 0x7ab8e0 };
 const dark = (c, k = 0.55) => ((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 255) * k) << 8) | ((c & 255) * k);
 
 export class BossArena {
@@ -64,7 +65,7 @@ export class BossArena {
     sc.physics.world.setBounds(sc.playBounds.min, 0, sc.playBounds.max - sc.playBounds.min, sc.scale.height);
     sc.cameras.main.startFollow(sc.player, true, 0.09, 0.09);
     if (sc.hp <= 0) sc.resetKnight(sc.player.x);
-    sc.combat.bleedUntil = 0; // leaving the fight stops bleeding
+    sc.combat.dots = {}; // leaving the fight stops bleeding and poison
     sc.events.emit('bossResult', null);
   }
 
@@ -107,6 +108,8 @@ export class BossArena {
     if (e.type === 'wallHit' || e.type === 'land') sc.cameras.main.shake(140, 0.004);
     if (e.type === 'transform') sc.cameras.main.shake(400, 0.006);
     if (e.type === 'lock') this.lockUntil = sc.gt + 200;
+    if (e.type === 'glint') this.glintUntil = sc.gt + 160;
+    if (e.type === 'cut') sc.cameras.main.shake(100, 0.003);
     if (e.type === 'slam') sc.cameras.main.shake(140, 0.005);
     if (e.type === 'dead') this.finish('win');
   }
@@ -130,6 +133,7 @@ export class BossArena {
         const ex = s.x + s.facing * (s.w / 2 - 26), ey = top + s.h * 0.22;
         g.fillStyle(accent, alpha).fillTriangle(ex, ey - 14, ex, ey + 14, ex + s.facing * 34, ey);
         g.fillStyle(s.state === 'stagger' ? 0x888888 : 0xff5a3a, alpha).fillCircle(s.x + s.facing * (s.w / 2 - 44), ey, 7);
+        if (look.hat) this.drawRonin(s, alpha);
       }
       if (s.dmgMul > 1) g.lineStyle(3, 0x9ef0ff, 0.8).strokeRoundedRect(left, top, s.w, s.h, 16);
       if (s.state === 'stagger') for (let i = 0; i < 3; i++) {
@@ -149,6 +153,8 @@ export class BossArena {
         ge.fillStyle(0x8a5a2a, 0.9).fillRect(r.left, fy - 24 + ripple, e.w, 4);
         continue;
       }
+      if (e.kind === 'puddle') { ge.fillStyle(c, 0.7).fillEllipse(e.x, f.arena.groundY - 6, e.w, 22); continue; }
+      if (e.kind === 'line') { ge.fillStyle(c, 0.35 + 0.3 * Math.sin(sc.gt / 40)).fillRect(r.left, e.y - 3, e.w, 6); continue; } // the slash still to cut
       if (e.kind === 'zone') { // ground marker; takes the boss's telegraph colour while it winds up off screen
         ge.fillStyle(s.tele ? TELE_COLORS[s.tele] : TELE_COLORS.zone, s.tele ? 0.75 : 0.4).fillEllipse(e.x, e.y, e.w, e.h);
         continue;
@@ -165,8 +171,34 @@ export class BossArena {
         ge.fillStyle(c, e.harmless ? 0.45 : 1).fillRoundedRect(r.left, r.top, e.w, e.h, Math.min(10, e.w / 3, e.h / 3));
       }
     }
+    if (s.flags.rain) this.drawRain();
     this.drawBar(s);
     this.drawDebug(s);
+  }
+
+  /** Greybox ronin (frog): straw hat, sheathed blade that glints 300 ms before the dash. */
+  drawRonin(s, alpha) {
+    const g = this.g, top = s.y - s.h;
+    g.fillStyle(0xc8a860, alpha).fillTriangle(s.x - 95, top + 6, s.x + 95, top + 6, s.x, top - 46);
+    g.fillStyle(0x8a6a30, alpha).fillRect(s.x - 95, top + 2, 190, 6);
+    const hx = s.x - s.facing * 20, hy = s.y - s.h * 0.45;
+    g.lineStyle(8, 0x2a2a30, alpha).lineBetween(hx, hy, hx - s.facing * 110, hy + 40);
+    g.lineStyle(6, 0xb03a2a, alpha).lineBetween(hx, hy, hx + s.facing * 26, hy - 10);
+    if (this.scene.gt < (this.glintUntil ?? 0)) {
+      const gx = hx + s.facing * 30, gy = hy - 12;
+      g.fillStyle(0xffffff, 1).fillTriangle(gx - 26, gy, gx + 26, gy, gx, gy - 5).fillTriangle(gx - 26, gy, gx + 26, gy, gx, gy + 5);
+      g.fillTriangle(gx, gy - 26, gx, gy + 26, gx - 5, gy).fillTriangle(gx, gy - 26, gx, gy + 26, gx + 5, gy);
+    }
+  }
+
+  /** Light rain over the arena once the frog's sac fires (S6). */
+  drawRain() {
+    const ge = this.ge, a = this.fight.arena, t = this.scene.gt;
+    ge.lineStyle(2, 0xa8c8f0, 0.35);
+    for (let i = 0; i < 60; i++) {
+      const x = a.minX + ((i * 97 + t * 0.15) % (a.maxX - a.minX)), y = a.ceilY + ((i * 53 + t * 0.9) % (a.groundY - a.ceilY));
+      ge.lineBetween(x, y, x - 6, y + 22);
+    }
   }
 
   /** Greybox flyer (horsefly): wings, ellipse body, compound eyes that flash on a lock, hammer unless thrown. */

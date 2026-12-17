@@ -79,7 +79,7 @@ export function endSkill(f, cancelled = false) {
   if (!f.run) return;
   for (const e of f.ents) if (e.attached || e.skillOnly) kill(f, e);
   const b = f.boss;
-  b.tele = null; b.pose = null; b.dmgMul = 1; b.vx = 0; b.hidden = false;
+  b.tele = null; b.pose = null; b.dmgMul = 1; b.vx = 0; b.hidden = false; b.kin = false; // a walker left mid-air falls
   if (f.hold) releaseHold(f, null);
   f.run = null;
   if (!cancelled) {
@@ -92,13 +92,14 @@ export function endSkill(f, cancelled = false) {
 export function releaseHold(f, knock) {
   const h = f.hold;
   f.hold = null;
-  if (h && knock) hitPlayer(f, { dmg: knock.dmg ?? 0, sourceX: knock.sourceX ?? f.boss.x, ignoreIframes: true, knock: knock.knock ?? knock });
+  if (h && knock) hitPlayer(f, { dmg: knock.dmg ?? 0, sourceX: knock.sourceX ?? f.boss.x, ignoreIframes: true, unblockable: true, knock: knock.knock ?? knock });
   else if (h) hitPlayer(f, { dmg: 0, sourceX: f.boss.x, ignoreIframes: true }); // i-frames start on release (D-6)
 }
 
 /** Send a hit to the knight through the scene's callback. Returns whether it landed. */
 export function hitPlayer(f, hit) {
   if (hit.status?.kind === 'bleed' && f.def.mods?.bleedMs) hit = { ...hit, status: { ...hit.status, ms: f.def.mods.bleedMs } };
+  if (!hit.status && hit.dmg > 0 && f.def.mods?.hitStatus) hit = { ...hit, status: f.def.mods.hitStatus }; // frog P4: poisoned blade
   const landed = f.hitPlayerFn ? f.hitPlayerFn(hit) : true;
   if (landed) emit(f, 'playerHit', { dmg: hit.dmg, sourceX: hit.sourceX });
   return landed;
@@ -141,6 +142,7 @@ export function startStagger(f) {
   endSkill(f, true);
   const b = f.boss;
   b.state = 'stagger';
+  b.kin = false;
   b.until = f.t + f.def.stagger.ms;
   f.staggerDmg = 0;
   if (b.air && !f.def.staggerHover) { b.vy = 0; if (f.def.flying) b.falling = true; } // flyers drop to the floor
@@ -212,7 +214,7 @@ function moveBoss(f, dt) {
   const b = f.boss, a = f.arena, s = dt / 1000;
   if (b.state === 'dead') return;
   b.x += b.vx * s;
-  if (!f.def.flying || b.falling) {
+  if ((!f.def.flying || b.falling) && !b.kin) { // kin: moved by a fly/lunge/blink step, no gravity
     if (b.air) {
       b.vy += GRAVITY * s;
       b.y += b.vy * s;
@@ -265,6 +267,7 @@ function hurtPlayer(f) {
   for (const e of f.ents) {
     if (!isLive(e) || !(e.dmg || e.knock || e.grab || e.onTouch)) continue;
     if (!overlaps(entRect(e), p)) continue;
+    if (e.tickMs && f.t - (e.lastTick ?? -Infinity) < e.tickMs) continue; // lingering hazard: one hit per tickMs
     if (e.onTouch) { STEPS[e.onTouch]?.touch?.(f, e); continue; }
     const hit = {
       dmg: e.dmg, sourceX: e.sourceX ?? (e.attached ? b.x : e.x), unblockable: !!e.unblockable,
@@ -272,6 +275,7 @@ function hurtPlayer(f) {
     };
     const landed = hitPlayer(f, hit);
     if (landed) {
+      if (e.tickMs) e.lastTick = f.t;
       if (f.run && e.attached) f.run.hit = true;
       if (e.grab) STEPS.grabStart.grab(f, e);
       if (e.onHit) STEPS[e.onHit]?.hit?.(f, e);

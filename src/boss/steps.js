@@ -1,8 +1,9 @@
 // Timeline step types (ADR-0001). Each: start(f, step, st), update(f, step, st, dt) -> done | {push: steps},
 // end(f, step, st). Entity hooks: ent(f, e, dt) per frame, hit(f, e) on landing, touch(f, e), brk(f, e).
 import {
-  spawn, kill, emit, spd, dmgOf, windupMs, recoverMs, placeAttached, hitPlayer, releaseHold, minionCount, endSkill,
+  spawn, kill, emit, spd, dmgOf, windupMs, recoverMs, placeAttached, hitPlayer, releaseHold, minionCount, endSkill, damageBoss,
 } from './fight.js';
+import { PLAYER_HIT } from './bossLogic.js';
 
 /* Passive (background) effects: { id, at } in def.passives; start(f, p) at the threshold, tick(f, p, dt) each frame. */
 export const PASSIVES = {};
@@ -21,6 +22,7 @@ export function resolveX(f, at, ox = 0, w = 0) {
   else if (at === 'random') x = f.rng.range(a.minX + w / 2 + 20, a.maxX - w / 2 - 20);
   else if (at === 'center') x = (a.minX + a.maxX) / 2 + ox;
   else if (at === 'wallNear') x = p.x < (a.minX + a.maxX) / 2 ? a.minX + w / 2 : a.maxX - w / 2;
+  else if (at === 'aim') x = (f.run?.vars.aim?.x ?? p.x) + ox;
   else if (typeof at === 'number') x = at;
   else x = b.x + b.facing * ox;
   return Math.max(a.minX + w / 2, Math.min(a.maxX - w / 2, x));
@@ -92,6 +94,8 @@ const COND = {
   near: (f, v) => Math.abs(f.player.x - f.boss.x) < v,
   playerNearWall: (f, v) => Math.min(f.player.x - f.arena.minX, f.arena.maxX - f.player.x) < v,
   playerAir: f => !f.player.onGround,
+  miss: f => !f.run?.hit,
+  notBroken: f => !f.run?.vars.broken,
 };
 export const check = (f, cond) => Object.entries(cond).every(([k, v]) => COND[k]?.(f, v));
 
@@ -220,7 +224,7 @@ export const STEPS = {
       st.ms = 0;
       if (s.hit) st.box = attachHit(f, s.hit);
       if (s.pose !== undefined) f.boss.pose = s.pose;
-      f.boss.air = true; f.boss.falling = false; f.boss.vx = 0; f.boss.vy = 0;
+      f.boss.air = true; f.boss.falling = false; f.boss.vx = 0; f.boss.vy = 0; f.boss.kin = true;
     },
     update(f, s, st, dt) {
       const b = f.boss, [tx, ty] = flyTarget(f, s);
@@ -234,7 +238,7 @@ export const STEPS = {
     end(f, s, st) {
       if (st.box) kill(f, st.box);
       if (s.pose !== undefined) f.boss.pose = null;
-      if (s.to === 'ground') { f.boss.y = f.arena.groundY; emit(f, 'slam', { x: f.boss.x }); }
+      if (s.to === 'ground') { f.boss.y = f.arena.groundY; f.boss.kin = false; if (!f.def.flying) f.boss.air = false; emit(f, 'slam', { x: f.boss.x }); }
     },
   },
   /** Choose where to strike. track 'moving' (horsefly): a knight standing still ≥ 400 ms is missed by 0–150 px. */
@@ -257,7 +261,7 @@ export const STEPS = {
       const ty = Math.min(f.arena.groundY, aim.y + b.h / 2), dx = aim.x - b.x, dy = ty - b.y, d = Math.hypot(dx, dy) || 1;
       st.ux = dx / d; st.uy = dy / d; st.left = s.dist ?? d;
       if (Math.abs(dx) > 4) b.facing = Math.sign(dx);
-      b.air = true; b.falling = false;
+      b.air = true; b.falling = false; b.kin = true;
       if (s.hit) st.box = attachHit(f, s.hit);
       emit(f, 'dash');
     },
@@ -294,6 +298,115 @@ export const STEPS = {
   },
   /** Landing hook: start crawling. */
   crawlOnLand: { land(f, e) { e.ai = 'crawl'; e.harmless = false; } },
+  /** Iaido (frog): teleport dist px along facing (to the floor if toFloor), leaving a sweep hitbox along the path for
+   *  ~80 ms and a slash line (harmless until a 'cut' step) 70 px above it. */
+  blink: {
+    start(f, s) {
+      const b = f.boss, a = f.arena, half = b.w / 2;
+      const x0 = b.x, y0 = b.y, dist = s.dist ?? 900;
+      const y1 = s.toFloor ? a.groundY : y0;
+      const dx = Math.sqrt(Math.max(0, dist * dist - (y1 - y0) ** 2));
+      const x1 = Math.max(a.minX + half, Math.min(a.maxX - half, x0 + b.facing * dx));
+      segBoxes(f, x0, y0, x1, y1, s.h ?? 140, 0, { dmg: s.dmg ?? 20, life: 80, kind: 'sweep', knock: s.knock, skillOnly: true });
+      segBoxes(f, x0, y0, x1, y1, 40, 70 - 20, { dmg: s.lineDmg ?? 10, harmless: true, kind: 'line', tag: 'slash', skillOnly: true });
+      b.x = x1; b.y = y1;
+      if (y1 >= a.groundY) { b.kin = false; b.air = false; }
+      emit(f, 'blink', { x0, x1 });
+    },
+  },
+  /** Every slash line cuts once (10 dmg) and fades. */
+  cut: {
+    start(f, s) {
+      for (const e of f.ents) if (e.tag === (s.tag ?? 'slash') && !e.dead) { e.harmless = false; e.life = e.age + (s.ms ?? 100); }
+      emit(f, 'cut');
+    },
+  },
+  /** Cling to the nearest wall at height px (frog: sticky toe pads), facing the arena. */
+  cling: {
+    start(f, s) {
+      const b = f.boss, a = f.arena, left = b.x - a.minX < a.maxX - b.x;
+      b.x = left ? a.minX + b.w / 2 : a.maxX - b.w / 2; b.y = a.groundY - (s.height ?? 250);
+      b.facing = left ? 1 : -1; b.kin = true; b.air = true; b.vy = 0;
+      emit(f, 'cling');
+    },
+  },
+  /** Crouch for a random min–max ms; the longer the crouch, the farther the leap lands (near–far px). */
+  leapCharge: {
+    start(f, s, st) {
+      const b = f.boss, a = f.arena, ms = f.rng.range(s.min, s.max);
+      const dist = s.near + ((ms - s.min) / (s.max - s.min)) * (s.far - s.near);
+      const x = Math.max(a.minX + b.w / 2, Math.min(a.maxX - b.w / 2, b.x + b.facing * dist));
+      f.run.vars.aim = { x };
+      st.left = windupMs(f, ms);
+      b.tele = { kind: 'normal', ms: st.left };
+      if (s.pose) b.pose = s.pose;
+      emit(f, 'crouch', { ms, dist, x });
+    },
+    update(f, s, st, dt) { st.left -= dt; return st.left <= 0; },
+    end(f) { f.boss.tele = null; f.boss.pose = null; },
+  },
+  /** Counter stance (frog S4): a spear hit runs s.counter; at the end a knight within s.range runs s.bite, else s.miss. */
+  stance: {
+    start(f, s, st) {
+      st.left = s.ms; f.run.onSpear = 'stance'; f.run.vars.countered = false;
+      f.boss.tele = { kind: 'counter', ms: s.ms };
+      if (s.pose) f.boss.pose = s.pose;
+      emit(f, 'telegraph', { kind: 'counter', ms: s.ms });
+    },
+    spear(f) { f.run.vars.countered = true; emit(f, 'countered'); },
+    update(f, s, st, dt) {
+      if (st.did) return true;
+      st.left -= dt;
+      const countered = f.run.vars.countered;
+      if (!countered && st.left > 0) return false;
+      st.did = true; f.run.onSpear = null; f.boss.tele = null; f.boss.pose = null;
+      if (countered) return { push: s.counter };
+      return { push: Math.abs(f.player.x - f.boss.x) <= s.range ? s.bite : s.miss ?? [] };
+    },
+    end(f) { if (f.run) f.run.onSpear = null; f.boss.tele = null; },
+  },
+  /** Step behind the knight (relative to where they face) and face them. */
+  warpBehind: {
+    start(f, s) {
+      const b = f.boss, a = f.arena, p = f.player;
+      b.x = Math.max(a.minX + b.w / 2, Math.min(a.maxX - b.w / 2, p.x - (p.facing || 1) * (s.dist ?? 130)));
+      b.facing = sign(p.x - b.x) || b.facing;
+      emit(f, 'warp');
+    },
+  },
+  /** Interruptible windup (frog S6): breakHits spear hits during it run s.onBreak instead of continuing. Hits still hurt. */
+  charge: {
+    start(f, s, st) {
+      st.left = windupMs(f, s.ms); f.run.onSpear = 'charge'; f.run.vars.taken = 0;
+      f.boss.tele = { kind: s.kind ?? 'normal', ms: st.left };
+      emit(f, 'telegraph', { kind: s.kind ?? 'normal', ms: st.left });
+    },
+    spear(f) { const n = ++f.run.vars.taken; damageBoss(f, PLAYER_HIT); emit(f, 'chargeHit', { n }); },
+    update(f, s, st, dt) {
+      if (st.did) return true;
+      st.left -= dt;
+      if (f.run.vars.taken >= s.breakHits) { st.did = true; f.run.vars.broken = true; f.run.onSpear = null; f.boss.tele = null; emit(f, 'chargeBroken'); return { push: s.onBreak }; }
+      return st.left <= 0;
+    },
+    end(f) { if (f.run) f.run.onSpear = null; f.boss.tele = null; },
+  },
+  /** Merge fields into def.mods for the rest of the fight (frog rain: windups −10%); once. */
+  mod: {
+    start(f, s) {
+      if (f.boss.flags[s.flag]) return;
+      f.boss.flags[s.flag] = true;
+      f.def = { ...f.def, mods: { ...f.def.mods, ...s.mods } };
+      emit(f, s.flag);
+    },
+  },
+  /** Landing hook: a poison glob becomes a lingering puddle. */
+  puddle: {
+    land(f, e) {
+      const d = e.data.puddle;
+      Object.assign(e, { kind: 'puddle', w: d.w, h: d.h, y: f.arena.groundY - d.h / 2, vx: 0, vy: 0, ay: 0, dmg: dmgOf(f, d.dmg),
+        tickMs: d.tickMs, noIframes: true, dieOnHit: false, status: d.status, life: e.age + d.ms, onLand: null, floor: null });
+    },
+  },
   /** Wait until the knight is released (grab). */
   holdWait: { update(f) { return !f.hold; } },
   /** Grab bookkeeping (used by hurtPlayer when a grab hitbox lands). */
@@ -334,11 +447,22 @@ export const STEPS = {
   },
 };
 
+/** Hitboxes along a segment (AABBs can't tilt): boxes of height h whose bottom is lift px above the path. */
+function segBoxes(f, x0, y0, x1, y1, h, lift, spec) {
+  const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(len / 120));
+  for (let i = 0; i < n; i++) {
+    const t0 = i / n, t1 = (i + 1) / n;
+    const xa = x0 + (x1 - x0) * t0, xb = x0 + (x1 - x0) * t1, ym = y0 + (y1 - y0) * (t0 + t1) / 2;
+    spawn(f, { ...spec, x: (xa + xb) / 2, y: ym - lift - h / 2, w: Math.max(40, Math.abs(xb - xa)), h, vx: 0, vy: 0 });
+  }
+}
+
 function flyTarget(f, s) {
   const b = f.boss, a = f.arena, def = f.def;
   const to = s.to ?? 'hover';
   const clampX = x => Math.max(a.minX + b.w / 2, Math.min(a.maxX - b.w / 2, x));
   if (to === 'ground') return [clampX(s.aim ? f.run.vars.aim?.x ?? b.x : b.x + (s.dx ?? 0) * b.facing), a.groundY];
+  if (to === 'aimAbove') return [clampX(f.run.vars.aim?.x ?? b.x), a.groundY - (s.h ?? 450)];
   if (to === 'ceil') return [s.x !== undefined ? clampX(s.x) : b.x, a.ceilY + b.h];
   if (to === 'above') return [clampX(f.player.x), s.y ?? def.slamY ?? def.hoverY];
   if (to === 'aim') return [clampX(f.run.vars.aim?.x ?? f.player.x), s.y ?? b.y];

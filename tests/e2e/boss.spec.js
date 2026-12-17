@@ -161,3 +161,36 @@ test.describe('boss 02 horsefly', () => {
     await until(page, s => s.boss.ents.some(e => e.kind === 'egg'), null, 30000);
   });
 });
+
+test.describe('boss 03 frog', () => {
+  let errors;
+  test.beforeEach(async ({ page }) => { ({ errors } = await openGame(page, '?dev=1')); });
+  test.afterEach(() => expect(errors).toEqual([]));
+
+  test('is in the Boss menu and opens with the still stance', async ({ page }) => {
+    await page.click('#bossBtn');
+    await expect(page.locator('[data-boss=frog]')).toHaveText('Vũ Kiếm Lãng Khách');
+    await page.click('[data-boss=frog]');
+    await until(page, s => s.boss && s.boss.id === 'frog' && s.boss.maxHp === 650);
+    await until(page, s => s.boss.skill === 'stillStance' && s.boss.tele === 'counter', null, 30000);
+  });
+
+  test('every skill can be forced and runs (S1–S7), the rain starts', async ({ page }) => {
+    await page.keyboard.press('i');
+    await page.keyboard.press('g');
+    await until(page, s => s.boss && s.boss.id === 'frog');
+    const expectSkill = async (n, id) => {
+      await page.keyboard.press(`Shift+Digit${n}`);
+      await until(page, (s, id) => s.boss.skill === id, id, 30000);
+    };
+    for (const [n, id] of [[1, 'iaidoFlash'], [2, 'tongueLash'], [3, 'leapPlunge'], [4, 'stillStance'], [5, 'tripleCombo']]) await expectSkill(n, id);
+    await page.keyboard.press(']');
+    await page.keyboard.press('4'); // phase 4: S6 and S7 join
+    await until(page, s => s.boss.done.length === 3, null, 60000);
+    await expectSkill(6, 'croakWave');
+    await until(page, s => s.boss.flags.rain || s.boss.state === 'stagger', null, 30000);
+    await expectSkill(7, 'poisonRain');
+    await until(page, s => s.boss.ents.some(e => e.kind === 'glob' || e.kind === 'puddle'), null, 30000);
+    await page.keyboard.press('[');
+  });
+});

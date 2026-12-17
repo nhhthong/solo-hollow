@@ -1,4 +1,4 @@
-import { CONFIG, ANIMS, SHEETS, LAYERS, initialState, step, applyDamage, hpFraction, newCombat, resolveHit, attackBox, bleedDamage } from './logic.js';
+import { CONFIG, ANIMS, SHEETS, LAYERS, initialState, step, applyDamage, hpFraction, newCombat, resolveHit, attackBox, dotDamage, activeDots } from './logic.js';
 import { BossArena } from './boss/view.js';
 
 const W = CONFIG.width, H = CONFIG.height, WW = CONFIG.worldWidth, G = CONFIG.groundY;
@@ -412,7 +412,7 @@ export class MainScene extends Phaser.Scene {
     p.setAlpha(gt < c.iUntil && next.mode !== 'dead' ? (Math.floor(gt / 80) % 2 ? 0.35 : 1) : 1);
 
     this.boss.update(ms);
-    const bleed = this.hp > 0 ? bleedDamage({ ...this.combat, god: !!this.god }, gt, ms) : 0; // D-7 bleeding
+    const bleed = this.hp > 0 ? dotDamage({ ...this.combat, god: !!this.god }, gt, ms) : 0; // D-7 bleed / poison
     if (bleed > 0) {
       this.hp = Math.max(0, this.hp - bleed);
       this.drawHp();
@@ -444,7 +444,7 @@ export class MainScene extends Phaser.Scene {
       cameraX: cam.scrollX,
       bounds: { min: this.physics.world.bounds.left, max: this.physics.world.bounds.right },
       hp: this.hp, hpShown: this.hpShown, hpFillW: this.hpFillW,
-      iframes: this.gt < this.combat.iUntil, bleeding: this.gt < this.combat.bleedUntil, hurt: this.state.mode === 'hurt', alpha: p.alpha,
+      iframes: this.gt < this.combat.iUntil, dots: activeDots(this.combat, this.gt), hurt: this.state.mode === 'hurt', alpha: p.alpha,
       swingId: this.swingId, spear: this.spear(), god: !!this.god, boss: this.boss.snapshot(),
       hud: { x: this.hud.x, y: this.hud.y, depth: this.hud.depth, scroll: this.hud.scrollFactorX },
       embers: this.embers.getAliveParticleCount(), bokeh: this.bokeh.getAliveParticleCount(),

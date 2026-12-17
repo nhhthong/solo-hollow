@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { COMBAT, CONFIG, attackBox, resolveHit, newCombat, step, initialState, overlaps, applyStatus, bleedDamage, BLEED } from '../../src/logic.js';
+import { COMBAT, CONFIG, attackBox, resolveHit, newCombat, step, initialState, overlaps, applyStatus, dotDamage, DOTS } from '../../src/logic.js';
 
 const ground = { onGround: true, vy: 0, animDone: false };
 const pcAt = (over = {}) => ({ ...newCombat(), x: 500, facing: 1, mode: 'idle', ...over });
@@ -119,17 +119,19 @@ describe('bleeding (D-7) and mud slow', () => {
   const bleed = { kind: 'bleed', ms: 4000 };
   it('an unblocked hit with a bleed status bleeds 2 dmg/s for 4 s', () => {
     const r = resolveHit(pc(), { dmg: 5, sourceX: 600, status: bleed }, 1000);
-    expect(r.pc).toMatchObject({ bleedUntil: 5000, bleedDps: BLEED.dps });
+    expect(r.pc.dots.bleed).toEqual({ until: 5000, dps: DOTS.bleed.dps });
     let total = 0;
-    for (let t = 1016; t <= 7000; t += 16) total += bleedDamage(r.pc, t, 16);
+    for (let t = 1016; t <= 7000; t += 16) total += dotDamage(r.pc, t, 16);
     expect(total).toBeCloseTo(8, 1);
   });
   it('a blocked hit does not bleed; a new bleed refreshes instead of stacking', () => {
     const blocked = resolveHit({ ...pc(), mode: 'blockHold' }, { dmg: 5, sourceX: 600, status: bleed }, 0);
-    expect(blocked.pc.bleedUntil).toBe(0);
+    expect(blocked.pc.dots).toEqual({});
     const a = applyStatus(pc(), bleed, 0), b = applyStatus(a, bleed, 1000);
-    expect(b).toMatchObject({ bleedUntil: 5000, bleedDps: 2 });
-    expect(bleedDamage({ ...b, god: true }, 2000, 16)).toBe(0);
+    expect(b.dots.bleed).toEqual({ until: 5000, dps: 2 });
+    expect(dotDamage({ ...b, god: true }, 2000, 16)).toBe(0);
+    const both = applyStatus(b, { kind: 'poison' }, 1000); // poison 3/s runs beside bleed 2/s
+    expect(dotDamage(both, 2000, 1000)).toBeCloseTo(5);
   });
   it('mud: run −35%, jump −20% — apex still clears an 80 px shockwave', () => {
     const slow = { speed: 0.65, jump: 0.8 };
