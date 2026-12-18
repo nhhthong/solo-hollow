@@ -137,6 +137,26 @@ test.describe('boss 01 beetle', () => {
     await anim('boss.beetle.wall_stuck');
   });
 
+  test('its FX are sprites: shockwave at its feet, travelling waves, falling bark that bursts (D-40)', async ({ page }) => {
+    await page.keyboard.press('y');
+    await page.keyboard.press('g');
+    await until(page, s => s.boss && s.boss.id === 'beetle' && s.boss.state === 'idle', null, 30000);
+    await page.evaluate(() => { window.__ak.scene.god = true; window.__boss.arena().setTimescale(0.5); });
+    const fx = (pred, arg) => page.waitForFunction(pred, arg, { timeout: 30000, polling: 30 });
+    await page.keyboard.press('Shift+Digit3'); // stomp
+    await fx(() => [...window.__boss.arena().oneShots].some(sp => sp.texture.key === 'boss.beetle.fx_shockwave'));
+    await fx(() => { const a = window.__boss.arena(); return a.fight.ents.some(e => e.kind === 'wave')
+      && [...a.fxSprites.values()].filter(sp => sp.texture.key === 'boss.beetle.fx_wave' && sp.visible).length >= 1; });
+    await until(page, s => s.boss.state === 'idle', null, 30000);
+    await page.keyboard.press('Shift+Digit1'); // horn charge into the wall: bark falls
+    await fx(() => { const a = window.__boss.arena(); return a.fight.ents.some(e => e.tag === 'bark' && e.armed)
+      && [...a.fxSprites.values()].some(sp => sp.texture.key === 'boss.beetle.fx_bark'); });
+    await fx(() => [...window.__boss.arena().oneShots].some(sp => sp.texture.key === 'boss.beetle.fx_bark'));
+    // the greybox no longer draws them: no sprite is left behind once the ents are gone
+    await until(page, s => s.boss.state === 'idle' && !s.boss.ents.some(e => e.tag === 'bark' || e.kind === 'wave'), null, 30000);
+    expect(await page.evaluate(() => window.__boss.arena().fxSprites.size)).toBe(0);
+  });
+
   test('every skill can be forced and runs (S1–S7)', async ({ page }) => {
     await page.keyboard.press('y');
     await page.keyboard.press('g');

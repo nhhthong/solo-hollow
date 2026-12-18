@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import { BOSS_ART, artPath, pickAnim, animConfigs } from '../../src/boss/art.js';
+import { BOSS_ART, artPath, pickAnim, animConfigs, fxConfigs, entArt, eventFx } from '../../src/boss/art.js';
 import { byId } from '../../src/boss/defs/index.js';
 
 const manifest = id => JSON.parse(readFileSync(artPath(id, 'manifest.json'), 'utf8'));
@@ -16,10 +16,25 @@ describe('boss art manifests (README §2.2)', () => {
     const m = manifest(id);
     it(`${id}: every sheet is a webp strip of frameWidth × frames`, () => {
       expect(m.id).toBe(id);
-      const files = readdirSync(`assets/bosses/${id}`).filter(f => f.endsWith('.webp')).map(f => f.slice(0, -5));
+      const files = readdirSync(`assets/bosses/${id}`).filter(f => f.endsWith('.webp') && !f.startsWith('fx_')).map(f => f.slice(0, -5));
       expect(files.sort()).toEqual(Object.keys(m.sheets).sort());
       for (const [sheet, n] of Object.entries(m.sheets)) {
         expect(webpSize(artPath(id, `${sheet}.webp`)), sheet).toEqual({ w: m.frameWidth * n, h: m.frameHeight });
+      }
+    });
+    it(`${id}: every FX sheet is a webp strip of frameWidth × frames`, () => {
+      const files = readdirSync(`assets/bosses/${id}`).filter(f => f.startsWith('fx_') && f.endsWith('.webp')).map(f => f.slice(3, -5));
+      expect(files.sort()).toEqual(Object.keys(m.fx ?? {}).sort());
+      for (const [name, s] of Object.entries(m.fx ?? {})) {
+        expect(webpSize(artPath(id, `fx_${name}.webp`)), name).toEqual({ w: s.frameWidth * s.frames, h: s.frameHeight });
+        expect(s.originY).toBeGreaterThan(0);
+        expect(s.originY).toBeLessThanOrEqual(1);
+      }
+      for (const c of fxConfigs(id, m)) {
+        const n = m.fx[c.texture.split('.')[2].slice(3)].frames;
+        expect(c.start, c.key).toBeGreaterThanOrEqual(0);
+        expect(c.end, c.key).toBe(n - 1);
+        expect(c.start, c.key).toBeLessThanOrEqual(c.end);
       }
     });
     it(`${id}: every anim stays inside its sheet`, () => {
@@ -75,5 +90,49 @@ describe('pickAnim (beetle)', () => {
         seen.add(a);
       }
     expect([...seen].sort()).toEqual(Object.keys(m.anims).sort());
+  });
+});
+
+describe('beetle FX (entArt, eventFx)', () => {
+  const m = manifest('beetle');
+  const ent = o => ({ x: 0, y: 0, w: 60, h: 60, age: 0, ...o });
+
+  it('falling bark: hidden while its floor warning shows, then the chunk turning, bursting where it ends', () => {
+    expect(entArt('beetle', ent({ kind: 'rock', tag: 'bark', warn: 500, armed: false }))).toBeNull();
+    const a = entArt('beetle', ent({ kind: 'rock', tag: 'bark', warn: 500, armed: true, age: 800 }));
+    expect(a).toMatchObject({ fx: 'bark', frame: 0, endFx: 'bark' });
+    expect(a.rot).toBeGreaterThan(0);
+  });
+
+  it('shockwave faces the way it travels; erupt waits for its warning; grubs crawl or idle facing their way', () => {
+    expect(entArt('beetle', ent({ kind: 'wave', vx: 600 }))).toMatchObject({ fx: 'wave', flipX: false });
+    expect(entArt('beetle', ent({ kind: 'wave', vx: -600 }))).toMatchObject({ fx: 'wave', flipX: true });
+    expect(entArt('beetle', ent({ kind: 'erupt', warn: 600, armed: false }))).toBeNull();
+    expect(entArt('beetle', ent({ kind: 'erupt', warn: 600, armed: true }))).toMatchObject({ fx: 'grub_erupt' });
+    expect(entArt('beetle', ent({ kind: 'grub', vx: 0 }))).toMatchObject({ fx: 'grub_idle', flipX: false });
+    expect(entArt('beetle', ent({ kind: 'grub', vx: -120, dir: -1 }))).toMatchObject({ fx: 'grub_crawl', flipX: true });
+  });
+
+  it('other entities and bosses without FX keep the greybox', () => {
+    expect(entArt('beetle', ent({ kind: 'zone', tag: 'shadow' }))).toBeNull();
+    expect(entArt('beetle', ent({ kind: 'hitbox' }))).toBeNull();
+    expect(entArt('horsefly', ent({ kind: 'wave', vx: 1 }))).toBeNull();
+  });
+
+  it('a slam on the floor (stomp, dive landing) plays the shockwave', () => {
+    expect(eventFx('beetle', 'stomp')).toEqual({ fx: 'shockwave' });
+    expect(eventFx('beetle', 'land')).toEqual({ fx: 'shockwave' });
+    expect(eventFx('beetle', 'wallHit')).toBeNull();
+    expect(eventFx('horsefly', 'land')).toBeNull();
+  });
+
+  it('every FX that entArt and eventFx name is in the manifest', () => {
+    const kinds = [{ kind: 'rock', tag: 'bark', armed: true }, { kind: 'wave', vx: 1 }, { kind: 'erupt' }, { kind: 'grub', vx: 1 }, { kind: 'grub', vx: 0 }];
+    for (const k of kinds) {
+      const a = entArt('beetle', ent(k));
+      expect(m.fx, k.kind).toHaveProperty(a.fx);
+      if (a.endFx) expect(m.fx).toHaveProperty(a.endFx);
+    }
+    expect(m.fx).toHaveProperty(eventFx('beetle', 'stomp').fx);
   });
 });

@@ -5,7 +5,7 @@ import { TELE_COLORS, THRESHOLDS } from './bossLogic.js';
 import { activeFx } from '../logic.js';
 import { ROSTER, byId } from './defs/index.js';
 import { FireflyView } from './fireflyView.js';
-import { BOSS_ART, pickAnim, animConfigs } from './art.js';
+import { BOSS_ART, pickAnim, animConfigs, fxConfigs, entArt, eventFx } from './art.js';
 import { newHpBar, hpBarStep, hpBarHit, hpBarLook } from '../hpbar.js';
 
 const DEPTH = { boss: 4.8, ents: 6, blind: 23, debug: 25, hud: 30 };
@@ -52,14 +52,17 @@ export class BossArena {
   buildArtAnims() {
     const sc = this.scene;
     this.manifests = {};
+    this.fxSprites = new Map(); // ent -> sprite, plus one-shots in this.oneShots
+    this.oneShots = new Set();
     for (const id of BOSS_ART) {
       const m = sc.cache.json.get(`boss.${id}.manifest`);
       if (!m || !Object.keys(m.sheets).every(n => sc.textures.exists(`boss.${id}.${n}`))) continue;
-      for (const a of animConfigs(id, m)) {
+      const fx = Object.keys(m.fx ?? {}).every(n => sc.textures.exists(`boss.${id}.fx_${n}`)) ? fxConfigs(id, m) : [];
+      for (const a of [...animConfigs(id, m), ...fx]) {
         if (sc.anims.exists(a.key)) continue;
         sc.anims.create({ key: a.key, frames: sc.anims.generateFrameNumbers(a.texture, { start: a.start, end: a.end }), frameRate: a.rate, repeat: a.repeat });
       }
-      this.manifests[id] = m;
+      this.manifests[id] = fx.length ? m : { ...m, fx: undefined };
     }
   }
 
@@ -73,6 +76,7 @@ export class BossArena {
     this.result = null;
     this.ffv?.destroy(); this.ffv = def.look?.firefly ? new FireflyView(this) : null; // boss 05: darkness and lights
     this.art = this.manifests[id] ?? null;
+    this.clearFx();
     this.artMemo = { x: null, skill: null, held: false };
     this.sprite.setVisible(false).anims.stop();
     this.glow.setVisible(false);
@@ -97,6 +101,7 @@ export class BossArena {
     this.ffv?.destroy(); this.ffv = null;
     this.g.clear(); this.ge.clear(); this.gd.clear(); this.hud.clear().setVisible(false);
     this.sprite.setVisible(false).anims.stop(); this.glow.setVisible(false); this.art = null;
+    this.clearFx();
     this.nameText.setVisible(false); this.banner.setAlpha(0);
     sc.physics.world.setBounds(sc.playBounds.min, 0, sc.playBounds.max - sc.playBounds.min, sc.scale.height);
     sc.cameras.main.startFollow(sc.player, true, 0.09, 0.09);
@@ -153,6 +158,8 @@ export class BossArena {
     if (e.type === 'slam') sc.cameras.main.shake(140, 0.005);
     if (e.type === 'dead') this.finish('win');
     if (e.type === 'healPlayer') sc.heal(e.amt); // firefly S4: a lure broken in time
+    const ev = this.art?.fx && eventFx(this.id, e.type);
+    if (ev) this.playOnce(ev.fx, this.fight.boss.x, this.fight.arena.groundY);
   }
 
   draw() {
@@ -187,9 +194,11 @@ export class BossArena {
         g.fillStyle(0xfff3a0, 1).fillCircle(s.x + Math.cos(a) * 40, top - 20 + Math.sin(a) * 8, 6);
       }
     }
+    const seen = new Set();
     for (const e of f.ents) {
       if (e.attached && e.kind === 'hitbox') continue;
       if (this.ffv?.owns(e)) continue;
+      if (this.art?.fx && this.drawEntFx(e)) { seen.add(e); continue; }
       const c = e.look?.color ?? ENT_COLORS[e.kind] ?? 0xcccccc;
       const r = entRect(e);
       if (e.attached) { ge.fillStyle(c, 0.18).fillRect(r.left, r.top, e.w, e.h); continue; } // effect area (e.g. a sound cone)
@@ -244,6 +253,7 @@ export class BossArena {
         ge.fillStyle(c, e.harmless ? 0.45 : 1).fillRoundedRect(r.left, r.top, e.w, e.h, Math.min(10, e.w / 3, e.h / 3));
       }
     }
+    this.endEntFx(seen);
     if (alpha <= 0 || !this.art) { this.sprite.setVisible(false); this.glow.setVisible(false); }
     if (s.flags.rain) this.drawRain();
     this.ffv?.draw(f, s);
@@ -277,6 +287,46 @@ export class BossArena {
     const pulse = 0.5 + 0.5 * Math.sin(gt / 70);
     gl.setTexture(sp.texture.key, sp.frame.name).setOrigin(sp.originX, sp.originY).setPosition(s.x, s.y + 4)
       .setFlipX(sp.flipX).setScale(1.07).setTintFill(gc).setAlpha(0.45 + 0.35 * pulse).setVisible(true);
+  }
+
+  /** FX sprite for an entity (art.js entArt); false = no art for it, draw the greybox. */
+  drawEntFx(e) {
+    const spec = entArt(this.id, e);
+    if (!spec) return false;
+    const key = `boss.${this.id}.fx_${spec.fx}`, m = this.art.fx[spec.fx];
+    let sp = this.fxSprites.get(e);
+    if (!sp) { sp = this.scene.add.sprite(0, 0, key).setDepth(DEPTH.ents); this.fxSprites.set(e, sp); }
+    if (spec.frame !== undefined) { sp.anims.stop(); if (sp.texture.key !== key || sp.frame.name !== spec.frame) sp.setTexture(key, spec.frame); }
+    else if (sp.anims.currentAnim?.key !== key) sp.play(key);
+    const y = m.originY > 0.5 ? e.y + e.h / 2 : e.y; // ground FX stand on the entity's bottom
+    sp.setOrigin(m.originX, m.originY).setPosition(e.x, y).setFlipX(spec.flipX).setRotation(spec.rot ?? 0);
+    sp.endFx = spec.endFx;
+    return true;
+  }
+
+  /** Remove sprites of entities that are gone; a falling bark chunk bursts where it ended. */
+  endEntFx(seen) {
+    for (const [e, sp] of this.fxSprites) {
+      if (seen.has(e)) continue;
+      if (sp.endFx && e.dead) this.playOnce(sp.endFx, sp.x, sp.y);
+      sp.destroy();
+      this.fxSprites.delete(e);
+    }
+  }
+
+  /** A one-shot FX anim at (x, y), gone when it ends. */
+  playOnce(name, x, y) {
+    const m = this.art?.fx?.[name];
+    if (!m) return;
+    const sp = this.scene.add.sprite(x, y, `boss.${this.id}.fx_${name}`).setDepth(DEPTH.ents).setOrigin(m.originX, m.originY);
+    this.oneShots.add(sp);
+    sp.once('animationcomplete', () => { this.oneShots.delete(sp); sp.destroy(); });
+    sp.play(`boss.${this.id}.fx_${name}`);
+  }
+
+  clearFx() {
+    for (const sp of [...this.fxSprites.values(), ...this.oneShots]) sp.destroy();
+    this.fxSprites.clear(); this.oneShots.clear();
   }
 
   /** Boss out of view: an arrow at that screen edge, at its height, in its telegraph colour while winding up. */

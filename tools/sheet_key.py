@@ -4,7 +4,8 @@ from PIL import Image
 from scipy import ndimage as nd
 
 def key_out(path, t0=25):
-    p = np.array(Image.open(path).convert('RGB')).astype(float)
+    src = path if isinstance(path, Image.Image) else Image.open(path)
+    p = np.array(src.convert('RGB')).astype(float)
     H, W = p.shape[:2]
     corners = np.concatenate([p[:8, :8].reshape(-1, 3), p[:8, -8:].reshape(-1, 3), p[-8:, :8].reshape(-1, 3), p[-8:, -8:].reshape(-1, 3)])
     K = np.median(corners, 0)
