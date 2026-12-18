@@ -61,6 +61,9 @@ export class MainScene extends Phaser.Scene {
         for (const sheet of Object.keys(m.sheets)) {
           this.load.spritesheet(`boss.${id}.${sheet}`, artPath(id, `${sheet}.webp`), { frameWidth: m.frameWidth, frameHeight: m.frameHeight });
         }
+        for (const [name, fx] of Object.entries(m.fx ?? {})) {
+          this.load.spritesheet(`boss.${id}.fx_${name}`, artPath(id, `fx_${name}.webp`), { frameWidth: fx.frameWidth, frameHeight: fx.frameHeight });
+        }
       });
       this.load.json(key, artPath(id, 'manifest.json'));
     }
