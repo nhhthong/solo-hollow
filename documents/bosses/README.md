@@ -185,7 +185,7 @@ Chỉ bật khi URL có `?dev=1`; mọi phím dev gọi `addCapture` để khôn
 1. Hitbox đòn chém người chơi (`J`): overlap zone trước mặt ~110×90 px, active 80 ms giữa animation `attack`, 1 lần trúng/1 đòn/1 mục tiêu.
 2. Knockback + i-frames người chơi khi trúng đòn: 900 ms bất tử, nhấp nháy. Trùng nhiều hitbox cùng frame ⇒ chỉ đòn đầu tính (D-10).
 2b. Trạng thái **bị khống chế** (`hurt` trong `logic.step`): khóa điều khiển N ms + vận tốc ép; dùng cho bị hất (S2 beetle), bị đẩy (S5), bị kẹp/ném (grab). Nhịp sát thương của grab bỏ qua i-frames; i-frames bắt đầu khi được thả (D-5, D-6).
-2c. Camera khóa `scrollX = 180` khi đấu boss để cả arena 200–1560 luôn nằm trong khung 1440 px (D-3).
+2c. Đấu boss dùng cả phòng (x 0–1800), camera vẫn theo hiệp sĩ; boss ra khỏi khung hình thì có mũi tên ở mép màn hình chỉ chỗ boss (D-35, thay D-3/D-13).
 3. `src/boss/bossLogic.js` + `rng.js` + test: `phaseOf`, chọn đòn có trọng số + cooldown + chống lặp, đột biến 1 lần/ngưỡng, stagger.
 4. `BossActor` chạy `timeline` từ def; `Hitbox` pool; `placeholders.js`; `devtools.js`.
 5. HUD thanh máu boss (đáy màn hình) có vạch 75/50/25.

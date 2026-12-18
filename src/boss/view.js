@@ -40,7 +40,7 @@ export class BossArena {
 
   get active() { return !!this.fight; }
 
-  /** Start (or restart) a fight: lock the camera, move the walls to the view (D-13), reset the knight. */
+  /** Start (or restart) a fight: the whole room is the arena and the camera keeps following the knight (D-35). */
   start(id, difficulty = 'hard', seed = Date.now() % 100000) {
     const def = byId(id);
     if (!def) return false;
@@ -50,9 +50,7 @@ export class BossArena {
     this.result = null;
     this.ffv?.destroy(); this.ffv = def.look?.firefly ? new FireflyView(this) : null; // boss 05: darkness and lights
     sc.resetKnight(500);
-    const cam = sc.cameras.main;
-    cam.stopFollow();
-    cam.setScroll(ARENA.minX, 0);
+    sc.cameras.main.startFollow(sc.player, true, 0.09, 0.09);
     sc.physics.world.setBounds(ARENA.minX, 0, ARENA.maxX - ARENA.minX, sc.scale.height);
     this.hud.setVisible(true);
     this.nameText.setText(def.name).setVisible(true);
@@ -215,7 +213,22 @@ export class BossArena {
     this.drawDiveLine(f);
     this.drawKnightFx();
     this.drawBar(s);
+    this.drawOffscreen(s);
     this.drawDebug(s);
+  }
+
+  /** Boss out of view: an arrow at that screen edge, at its height, in its telegraph colour while winding up. */
+  drawOffscreen(s) {
+    const cam = this.scene.cameras.main, W = this.scene.scale.width, h = this.hud;
+    const side = s.x + s.w / 2 < cam.scrollX ? -1 : s.x - s.w / 2 > cam.scrollX + W ? 1 : 0;
+    this.offscreen = s.state === 'dead' || s.hidden ? 0 : side;
+    if (!this.offscreen) return;
+    const x = side < 0 ? 26 : W - 26, y = Math.max(140, Math.min(560, s.y - s.h / 2 - cam.scrollY));
+    const c = s.tele ? TELE_COLORS[s.tele] ?? TELE_COLORS.normal : 0xffd8a0;
+    const pulse = s.tele ? 0.6 + 0.4 * Math.abs(Math.sin(this.scene.gt / 90)) : 0.85;
+    h.fillStyle(0x0b0710, 0.6).fillCircle(x - side * 4, y, 24);
+    h.fillStyle(c, pulse).fillTriangle(x + side * 16, y, x - side * 12, y - 16, x - side * 12, y + 16);
+    h.lineStyle(2, 0xc79a63, 0.9).strokeCircle(x - side * 4, y, 24);
   }
 
   /** Greybox ronin (frog): straw hat, sheathed blade that glints 300 ms before the dash. */
@@ -382,6 +395,6 @@ export class BossArena {
   hurt(amount) { return this.fight ? damageBoss(this.fight, amount, { raw: true }) : 0; }
 
   snapshot() {
-    return this.fight ? { ...snapshot(this.fight), result: this.result, difficulty: this.difficulty, debug: this.debug, timescale: this.timescale } : null;
+    return this.fight ? { ...snapshot(this.fight), offscreen: this.offscreen ?? 0, result: this.result, difficulty: this.difficulty, debug: this.debug, timescale: this.timescale } : null;
   }
 }

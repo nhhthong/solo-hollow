@@ -93,7 +93,7 @@ describe('beetle skills', () => {
   it('S5 near a wall can chain into S1', () => {
     let chained = 0;
     for (let seed = 1; seed <= 20; seed++) {
-      const { f } = runSkill(beetle, 'stridulate', { x: 1500, seed, god: true });
+      const { f } = runSkill(beetle, 'stridulate', { x: 1700, seed, god: true });
       if (f.forced === 'hornCharge') chained++;
     }
     expect(chained).toBeGreaterThan(5);
@@ -143,7 +143,8 @@ describe('beetle fight', () => {
   });
 
   it('can be beaten: every threshold fires once and the boss dies', () => {
-    const { snap, ctx } = simulate({ def: beetle, x: 700, god: true, follow: true, swingEvery: 420, ms: 400000 });
+    const { snap, ctx } = simulate({ def: beetle, seed: 5, x: 700, god: true, // seed: one fight that samples ≥ 6 skills (skill mix is rng)
+      follow: true, swingEvery: 420, ms: 400000 });
     expect(snap.state).toBe('dead');
     expect(snap.done).toEqual([75, 50, 25]);
     expect(countEv(ctx, 'transform')).toBe(3);
