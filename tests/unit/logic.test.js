@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { step, initialState, CONFIG, ANIMS, SHEETS, LAYERS, PLATFORMS, requiredWidth, screenX, applyDamage, hpFraction, stickInput } from '../../src/logic.js';
+import { step, initialState, CONFIG, ANIMS, SHEETS, SHEET_FRAMES, LAYERS, PLATFORMS, requiredWidth, screenX, applyDamage, hpFraction, stickInput } from '../../src/logic.js';
 
 const NONE = { left: false, right: false, jump: false, attack: false, block: false };
 const GROUND = { onGround: true, vy: 0, animDone: false };
@@ -47,8 +47,15 @@ describe('jumping', () => {
   it('can steer in the air', () => {
     expect(step(s('fall'), inp({ left: true }), AIR_DOWN)).toMatchObject({ vx: -CONFIG.runSpeed, facing: -1 });
   });
-  it('lands back to idle', () => {
-    expect(step(s('fall'), NONE, GROUND).mode).toBe('idle');
+  it('lands in the landing pose, then idle once it has played', () => {
+    expect(step(s('fall'), NONE, GROUND).mode).toBe('land');
+    expect(step(s('land'), NONE, { ...GROUND, animDone: false }).mode).toBe('land');
+    expect(step(s('land'), NONE, { ...GROUND, animDone: true }).mode).toBe('idle');
+  });
+  it('a move cancels the landing pose', () => {
+    expect(step(s('fall'), inp({ right: true }), GROUND)).toMatchObject({ mode: 'run', vx: CONFIG.runSpeed });
+    expect(step(s('land'), inp({ left: true }), { ...GROUND, animDone: false }).mode).toBe('run');
+    expect(step(s('land'), inp({ jump: true }), { ...GROUND, animDone: false }).mode).toBe('jump');
   });
 });
 
@@ -104,15 +111,19 @@ describe('block (hold K)', () => {
 
 describe('animation config', () => {
   it('has an animation for every mode step() can return', () => {
-    for (const m of ['idle', 'run', 'jump', 'fall', 'attack', 'blockIn', 'blockHold', 'blockOut']) expect(ANIMS[m]).toBeDefined();
+    for (const m of ['idle', 'run', 'jump', 'fall', 'land', 'attack', 'blockIn', 'blockHold', 'blockOut', 'hurt', 'stunned', 'grabbed', 'dead']) expect(ANIMS[m]).toBeDefined();
   });
   it('uses only known sheets and valid frame ranges', () => {
     for (const a of Object.values(ANIMS)) {
       expect(SHEETS).toContain(a.sheet);
       expect(a.start).toBeGreaterThanOrEqual(0);
-      expect(a.end).toBeLessThanOrEqual(5);
+      expect(a.end).toBeLessThan(SHEET_FRAMES[a.sheet]);
       expect(a.start).toBeLessThanOrEqual(a.end);
     }
+  });
+  it('run, hurt, death and the rest use their own sheets, not borrowed idle/jump frames', () => {
+    for (const [m, sheet] of [['run', 'run'], ['land', 'land'], ['hurt', 'hurt'], ['stunned', 'stunned'], ['grabbed', 'grabbed'], ['dead', 'death']]) expect(ANIMS[m].sheet).toBe(sheet);
+    expect(ANIMS.dead.repeat).toBe(0); // plays once and stays down
   });
   it('blockHold is a single static frame', () => {
     expect(ANIMS.blockHold.start).toBe(ANIMS.blockHold.end);

@@ -66,7 +66,7 @@ describe('beetle skills', () => {
 
   it('S3: two 70 px shockwaves run to both walls', () => {
     const { ctx } = runSkill(beetle, 'stomp', { x: 1050, block: true });
-    expect(ctx.hits[0]).toMatchObject({ blocked: true, dmg: 3 }); // 20% of 15, blocked
+    expect(ctx.hits[0]).toMatchObject({ blocked: true, dmg: 4.5 }); // 30% of 15, blocked
   });
 
   it('S4: shadow tracks the knight, slam is unblockable, belly is exposed ×1.5 in recovery only', () => {

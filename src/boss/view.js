@@ -1,12 +1,17 @@
-// Phaser side of a boss fight: feeds the pure sim (fight.js) and draws it as greybox placeholder art.
+// Phaser side of a boss fight: feeds the pure sim (fight.js) and draws it: sprite art where a boss has it
+// (art.js, assets/bosses/<id>/), greybox shapes otherwise.
 import { createFight, tick, snapshot, startSkill, damageBoss, ARENA, bossRect, entRect } from './fight.js';
 import { TELE_COLORS, THRESHOLDS } from './bossLogic.js';
 import { activeFx } from '../logic.js';
 import { ROSTER, byId } from './defs/index.js';
 import { FireflyView } from './fireflyView.js';
+import { BOSS_ART, pickAnim, animConfigs } from './art.js';
+import { newHpBar, hpBarStep, hpBarHit, hpBarLook } from '../hpbar.js';
 
 const DEPTH = { boss: 4.8, ents: 6, blind: 23, debug: 25, hud: 30 };
-const BAR = { w: 880, h: 16, y: 676 };
+const BAR = { w: 860, h: 12, y: 680 };
+// Elytra dries from black to olive as the beetle weakens (diegetic HP): a light tint per phase on the art.
+const PHASE_TINT = [0xffffff, 0xf2eee0, 0xe6e2c0, 0xdad6a4];
 const ENT_COLORS = { shot: 0xe8d6a0, rock: 0x8c7b6a, egg: 0xd8e8b0, minion: 0x9a8a6a, zone: 0xff9a2e, hitbox: 0xffffff, mud: 0x4a2c1c, maggot: 0xe8e0c0,
   line: 0xf4f8ff, sweep: 0xf4f8ff, puddle: 0x6ac020, glob: 0x8ae03a, ring: 0xc8e0ff, drop: 0x7ab8e0,
   needle: 0xd8d8d8, markNeedle: 0xff9a2e, mist: 0x9ad04a, smoke: 0xb8a890, soldier: 0xe0b020, nest: 0xc8b890, bee: 0xe0b020 };
@@ -28,8 +33,11 @@ export class BossArena {
     this.gd = scene.add.graphics().setDepth(DEPTH.debug);
     this.gb = scene.add.graphics().setDepth(DEPTH.blind); // knight effects: blind vignette, mark glow, confusion swirl
     this.hud = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH.hud).setVisible(false);
+    this.glow = scene.add.sprite(0, 0, '__DEFAULT').setDepth(DEPTH.boss - 0.01).setVisible(false).setBlendMode('ADD');
+    this.sprite = scene.add.sprite(0, 0, '__DEFAULT').setDepth(DEPTH.boss).setVisible(false);
+    this.buildArtAnims();
     const font = { fontFamily: 'Georgia, "Times New Roman", serif', color: '#fff4ea', stroke: '#2a1010', strokeThickness: 5 };
-    this.nameText = scene.add.text(720, BAR.y - 22, '', { ...font, fontSize: '20px' })
+    this.nameText = scene.add.text(720, BAR.y - 16, '', { ...font, fontSize: '19px' })
       .setOrigin(0.5, 1).setScrollFactor(0).setDepth(DEPTH.hud).setVisible(false);
     this.banner = scene.add.text(720, 250, '', { ...font, fontSize: '54px', strokeThickness: 8 })
       .setOrigin(0.5).setScrollFactor(0).setDepth(DEPTH.hud).setAlpha(0);
@@ -40,6 +48,21 @@ export class BossArena {
 
   get active() { return !!this.fight; }
 
+  /** Animations for every boss whose art loaded (manifest + sheets). */
+  buildArtAnims() {
+    const sc = this.scene;
+    this.manifests = {};
+    for (const id of BOSS_ART) {
+      const m = sc.cache.json.get(`boss.${id}.manifest`);
+      if (!m || !Object.keys(m.sheets).every(n => sc.textures.exists(`boss.${id}.${n}`))) continue;
+      for (const a of animConfigs(id, m)) {
+        if (sc.anims.exists(a.key)) continue;
+        sc.anims.create({ key: a.key, frames: sc.anims.generateFrameNumbers(a.texture, { start: a.start, end: a.end }), frameRate: a.rate, repeat: a.repeat });
+      }
+      this.manifests[id] = m;
+    }
+  }
+
   /** Start (or restart) a fight: the whole room is the arena and the camera keeps following the knight (D-35). */
   start(id, difficulty = 'hard', seed = Date.now() % 100000) {
     const def = byId(id);
@@ -49,6 +72,13 @@ export class BossArena {
     this.fight = createFight(def, { seed, difficulty });
     this.result = null;
     this.ffv?.destroy(); this.ffv = def.look?.firefly ? new FireflyView(this) : null; // boss 05: darkness and lights
+    this.art = this.manifests[id] ?? null;
+    this.artMemo = { x: null, skill: null, held: false };
+    this.sprite.setVisible(false).anims.stop();
+    this.glow.setVisible(false);
+    if (this.art) this.sprite.setOrigin(this.art.originX, this.art.originY);
+    this.bossBar = newHpBar(100);
+    this.barT = sc.hudT;
     sc.resetKnight(500);
     sc.cameras.main.startFollow(sc.player, true, 0.09, 0.09);
     sc.physics.world.setBounds(ARENA.minX, 0, ARENA.maxX - ARENA.minX, sc.scale.height);
@@ -66,6 +96,7 @@ export class BossArena {
     this.fight = null; this.result = null;
     this.ffv?.destroy(); this.ffv = null;
     this.g.clear(); this.ge.clear(); this.gd.clear(); this.hud.clear().setVisible(false);
+    this.sprite.setVisible(false).anims.stop(); this.glow.setVisible(false); this.art = null;
     this.nameText.setVisible(false); this.banner.setAlpha(0);
     sc.physics.world.setBounds(sc.playBounds.min, 0, sc.playBounds.max - sc.playBounds.min, sc.scale.height);
     sc.cameras.main.startFollow(sc.player, true, 0.09, 0.09);
@@ -110,7 +141,10 @@ export class BossArena {
 
   onEvent(e) {
     const sc = this.scene;
-    if (e.type === 'bossHit') this.flashUntil = sc.gt + 70;
+    if (e.type === 'bossHit') {
+      this.flashUntil = sc.gt + 70;
+      this.bossBar = hpBarHit(this.bossBar, (100 * (e.dmg ?? 10)) / this.fight.boss.maxHp, sc.hudT);
+    }
     if (e.type === 'wallHit' || e.type === 'land') sc.cameras.main.shake(140, 0.004);
     if (e.type === 'transform') sc.cameras.main.shake(400, 0.006);
     if (e.type === 'lock') this.lockUntil = sc.gt + 200;
@@ -126,15 +160,17 @@ export class BossArena {
     g.clear(); ge.clear();
     const look = f.def.look ?? {};
     const color = look.phaseColors?.[s.phase - 1] ?? look.color ?? 0x7a6a8a, accent = look.accent ?? 0xd0c0e0;
-    const flash = sc.gt < this.flashUntil || (s.state === 'transform' && Math.floor(sc.gt / 90) % 2);
-    const alpha = s.state === 'dead' ? Math.max(0, 1 - (f.t - (this.deadAt ??= f.t)) / 900) : s.hidden ? 0 : 1;
+    const flash = sc.gt < this.flashUntil || (s.state === 'transform' && !this.art && Math.floor(sc.gt / 90) % 2); // art: its transform anim + a gold glow instead
+    const fadeAfter = this.art ? 1100 : 0; // art: let the death anim play first
+    const alpha = s.state === 'dead' ? Math.max(0, Math.min(1, 1 - (f.t - (this.deadAt ??= f.t) - fadeAfter) / 900)) : s.hidden ? 0 : 1;
     if (s.state !== 'dead') this.deadAt = null;
     if (alpha > 0) {
       const left = s.x - s.w / 2, top = s.y - s.h;
-      if (s.tele) g.lineStyle(8, TELE_COLORS[s.tele] ?? TELE_COLORS.normal, 0.9).strokeRoundedRect(left - 6, top - 6, s.w + 12, s.h + 12, 18);
+      if (s.tele && !this.art) g.lineStyle(8, TELE_COLORS[s.tele] ?? TELE_COLORS.normal, 0.9).strokeRoundedRect(left - 6, top - 6, s.w + 12, s.h + 12, 18);
       const body = flash ? 0xffffff : s.state === 'stagger' ? 0x6a6a72 : color;
       if (f.def.shadow) this.drawShadow(s.x, s.y, alpha);
-      if (look.firefly) this.ffv.body(g, s, look, alpha);
+      if (this.art) this.drawArt(s, alpha, flash);
+      else if (look.firefly) this.ffv.body(g, s, look, alpha);
       else if (look.stripes) this.drawWasp(g, s.x, s.y, s.w, s.h, s.facing, body, alpha, s.phase === 4);
       else if (f.def.flying) this.drawFlyer(s, look, body, alpha);
       else {
@@ -145,7 +181,7 @@ export class BossArena {
         g.fillStyle(s.state === 'stagger' ? 0x888888 : 0xff5a3a, alpha).fillCircle(s.x + s.facing * (s.w / 2 - 44), ey, 7);
         if (look.hat) this.drawRonin(s, alpha);
       }
-      if (s.dmgMul > 1) g.lineStyle(3, 0x9ef0ff, 0.8).strokeRoundedRect(left, top, s.w, s.h, 16);
+      if (s.dmgMul > 1 && !this.art) g.lineStyle(3, 0x9ef0ff, 0.8).strokeRoundedRect(left, top, s.w, s.h, 16);
       if (s.state === 'stagger') for (let i = 0; i < 3; i++) {
         const a = sc.gt / 300 + (i * Math.PI * 2) / 3;
         g.fillStyle(0xfff3a0, 1).fillCircle(s.x + Math.cos(a) * 40, top - 20 + Math.sin(a) * 8, 6);
@@ -208,6 +244,7 @@ export class BossArena {
         ge.fillStyle(c, e.harmless ? 0.45 : 1).fillRoundedRect(r.left, r.top, e.w, e.h, Math.min(10, e.w / 3, e.h / 3));
       }
     }
+    if (alpha <= 0 || !this.art) { this.sprite.setVisible(false); this.glow.setVisible(false); }
     if (s.flags.rain) this.drawRain();
     this.ffv?.draw(f, s);
     this.drawDiveLine(f);
@@ -215,6 +252,31 @@ export class BossArena {
     this.drawBar(s);
     this.drawOffscreen(s);
     this.drawDebug(s);
+  }
+
+  /**
+   * Sprite art (art.js picks the anim from the state and the running step). Hit = white flash,
+   * telegraph = a glow in its colour behind the body, transform = gold glow, exposed (takes extra damage) = cyan glow.
+   */
+  drawArt(s, alpha, flash) {
+    const f = this.fight, sp = this.sprite, gl = this.glow, memo = this.artMemo, gt = this.scene.gt;
+    const fr = f.run?.stack.at(-1), st = fr?.steps[fr.i] ?? null;
+    if (memo.skill !== s.skill) { memo.skill = s.skill; memo.held = false; }
+    if (s.hold) memo.held = true;
+    const moving = memo.x !== null && Math.abs(s.x - memo.x) > 0.5;
+    memo.x = s.x;
+    const name = pickAnim(f.def.id, s, st, { moving, held: memo.held });
+    if (!name) { sp.setVisible(false); gl.setVisible(false); return; }
+    const key = `boss.${f.def.id}.${name}`;
+    if (sp.anims.currentAnim?.key !== key) sp.play(key);
+    sp.setPosition(s.x, s.y).setFlipX(s.facing < 0).setAlpha(alpha).setVisible(true);
+    if (flash) sp.setTintFill(0xffffff);
+    else sp.setTint(s.state === 'stagger' ? 0xa8a8b4 : PHASE_TINT[s.phase - 1] ?? 0xffffff);
+    const gc = s.tele ? TELE_COLORS[s.tele] ?? TELE_COLORS.normal : s.state === 'transform' ? 0xffd890 : s.dmgMul > 1 ? 0x9ef0ff : null;
+    if (gc === null || alpha < 1) { gl.setVisible(false); return; }
+    const pulse = 0.5 + 0.5 * Math.sin(gt / 70);
+    gl.setTexture(sp.texture.key, sp.frame.name).setOrigin(sp.originX, sp.originY).setPosition(s.x, s.y + 4)
+      .setFlipX(sp.flipX).setScale(1.07).setTintFill(gc).setAlpha(0.45 + 0.35 * pulse).setVisible(true);
   }
 
   /** Boss out of view: an arrow at that screen edge, at its height, in its telegraph colour while winding up. */
@@ -320,16 +382,51 @@ export class BossArena {
     }
   }
 
+  /**
+   * Boss HP bar: dark plate with pointed ends and gem caps, crimson gradient fill, a pale "chip" ghost
+   * that holds then drains (hpbar.js), diamond notches at the mutation thresholds, ornaments by the name.
+   */
   drawBar(s) {
-    const h = this.hud, x = 720 - BAR.w / 2, y = BAR.y;
+    const h = this.hud, sc = this.scene, x0 = 720 - BAR.w / 2, x1 = x0 + BAR.w, y = BAR.y, bh = BAR.h, cy = y + bh / 2;
+    const now = sc.hudT, frac = Math.max(0, s.hp / s.maxHp);
+    this.bossBar = hpBarStep(this.bossBar, frac * 100, now, Math.max(0, now - (this.barT ?? now)));
+    this.barT = now;
+    const look = hpBarLook(this.bossBar, now, 100), ghost = this.bossBar.ghost / 100, fill = this.bossBar.fill / 100;
     h.clear();
-    h.fillStyle(0x0b0710, 0.85).fillRect(x - 4, y - 4, BAR.w + 8, BAR.h + 8);
-    h.lineStyle(2, 0xc79a63, 1).strokeRect(x - 4, y - 4, BAR.w + 8, BAR.h + 8);
-    h.fillStyle(0xb8263a, 1).fillRect(x, y, BAR.w * (s.hp / s.maxHp), BAR.h);
-    h.fillStyle(0xffffff, 0.18).fillRect(x, y, BAR.w * (s.hp / s.maxHp), BAR.h / 2);
+    // Plate: pointed hexagon, bronze rim, inner dark line.
+    const plate = (pad, tip) => [{ x: x0 - pad - tip, y: cy }, { x: x0 - pad, y: y - pad }, { x: x1 + pad, y: y - pad },
+      { x: x1 + pad + tip, y: cy }, { x: x1 + pad, y: y + bh + pad }, { x: x0 - pad, y: y + bh + pad }];
+    h.fillStyle(0x0b0710, 0.88).fillPoints(plate(6, 14), true);
+    h.lineStyle(2, 0xc79a63, 1).strokePoints(plate(6, 14), true);
+    h.lineStyle(1, 0x6e4a2c, 1).strokePoints(plate(3, 9), true);
+    // Gem caps.
+    for (const gx of [x0 - 34, x1 + 34]) {
+      h.fillStyle(0x3a0d16, 1).fillPoints([{ x: gx, y: cy - 11 }, { x: gx + 9, y: cy }, { x: gx, y: cy + 11 }, { x: gx - 9, y: cy }], true);
+      h.fillStyle(0xd8344c, 1).fillPoints([{ x: gx, y: cy - 6 }, { x: gx + 5, y: cy }, { x: gx, y: cy + 6 }, { x: gx - 5, y: cy }], true);
+      h.lineStyle(1.5, 0xe0b878, 1).strokePoints([{ x: gx, y: cy - 11 }, { x: gx + 9, y: cy }, { x: gx, y: cy + 11 }, { x: gx - 9, y: cy }], true);
+    }
+    // Track, ghost (white on the hit, then pale), fill (crimson gradient), gloss, leading edge.
+    h.fillStyle(0x1c0a10, 1).fillRect(x0, y, BAR.w, bh);
+    const gw = BAR.w * ghost, fw = BAR.w * fill;
+    if (gw > fw) h.fillStyle(look.flash > 0 ? 0xffffff : 0xe9d3b4, 0.55 + 0.4 * look.flash).fillRect(x0 + fw, y, gw - fw, bh);
+    if (fw > 0) {
+      h.fillGradientStyle(0xf0566a, 0xd23a50, 0x8a1428, 0x6e0c1e, 1).fillRect(x0, y, fw, bh);
+      h.fillStyle(0xffffff, 0.22).fillRect(x0, y + 1, fw, bh / 3);
+      if (look.low) h.fillStyle(0xff3048, 0.25 * look.pulse).fillRect(x0, y, fw, bh);
+      if (fw < BAR.w - 1) h.fillStyle(0xffe0c8, 0.9).fillRect(x0 + fw - 1.5, y - 1, 3, bh + 2);
+    }
+    // Threshold notches: bright diamonds until the mutation has happened.
     for (const t of THRESHOLDS) {
-      const mx = x + (BAR.w * t) / 100;
-      h.lineStyle(2, s.done.includes(t) ? 0x5a4a3a : 0xffd8a0, 1).lineBetween(mx, y - 6, mx, y + BAR.h + 6);
+      const mx = x0 + (BAR.w * t) / 100, done = s.done.includes(t);
+      h.lineStyle(1, 0x0b0710, 0.7).lineBetween(mx, y, mx, y + bh);
+      h.fillStyle(done ? 0x4a3a2c : 0xffd8a0, 1).fillPoints([{ x: mx, y: y - 10 }, { x: mx + 4, y: y - 5 }, { x: mx, y: y }, { x: mx - 4, y: y - 5 }], true);
+    }
+    // Name ornaments: bronze lines fading outward, with a small diamond.
+    const nw = this.nameText.width / 2 + 14, ny = this.nameText.y - this.nameText.height / 2 + 2;
+    for (const side of [-1, 1]) {
+      const a = 720 + side * nw;
+      for (let i = 0; i < 6; i++) h.lineStyle(1.5, 0xc79a63, 0.9 - i * 0.15).lineBetween(a + side * i * 22, ny, a + side * (i + 1) * 22, ny);
+      h.fillStyle(0xe0b878, 1).fillPoints([{ x: a, y: ny - 4 }, { x: a + side * 5, y: ny }, { x: a, y: ny + 4 }, { x: a - side * 5, y: ny }], true);
     }
   }
 

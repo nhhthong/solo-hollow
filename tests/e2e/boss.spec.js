@@ -124,6 +124,19 @@ test.describe('boss 01 beetle', () => {
     await until(page, s => s.boss.skill === 'stomp', null, 30000);
   });
 
+  test('is drawn with its sprite sheets; the animation follows the skill (D-38)', async ({ page }) => {
+    await page.keyboard.press('y');
+    await page.keyboard.press('g');
+    await until(page, s => s.boss && s.boss.id === 'beetle' && s.boss.state === 'idle', null, 30000);
+    const art = () => page.evaluate(() => { const sp = window.__boss.arena().sprite; return { vis: sp.visible, tex: sp.texture.key, anim: sp.anims.currentAnim?.key, w: sp.width }; });
+    expect(await art()).toMatchObject({ vis: true, w: 460 });
+    expect((await art()).anim).toMatch(/^boss\.beetle\.(idle|walk)$/);
+    await page.keyboard.press('Shift+Digit1'); // horn charge: wind-up, run, horn stuck in the wall
+    const anim = key => page.waitForFunction(k => window.__boss.arena().sprite.anims.currentAnim?.key === k, key, { timeout: 30000, polling: 30 });
+    await anim('boss.beetle.charge_run');
+    await anim('boss.beetle.wall_stuck');
+  });
+
   test('every skill can be forced and runs (S1–S7)', async ({ page }) => {
     await page.keyboard.press('y');
     await page.keyboard.press('g');

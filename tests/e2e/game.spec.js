@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openGame, state, settle, hold, pixel, until, stickPush, stickRelease } from './helpers.js';
+import { openGame, state, hold, pixel, until, stickPush, stickRelease } from './helpers.js';
 
 test.describe('Ant Knight', () => {
   let errors;
@@ -69,7 +69,7 @@ test.describe('Ant Knight', () => {
     expect(s.hud.depth).toBeGreaterThan(s.layers.frame[0].depth); // above the frame art
     // Three spots 100 px apart: the 64 px sheen can cover at most one of them.
     const spots = [];
-    for (const x of [40, 140, 240]) spots.push(await pixel(page, 26 + 104 + x, 22 + 30 + 18)); // one snapshot at a time
+    for (const x of [40, 140, 240]) spots.push(await pixel(page, 26 + 104 + x, 22 + 34 + 12)); // one snapshot at a time
     const coral = ([r, g, b]) => r > 200 && g > 80 && g < 170 && b < 120; // strong red, medium green, little blue
     expect(spots.filter(coral).length).toBeGreaterThanOrEqual(2);
     const text = await page.evaluate(() => window.__ak.scene.hudText.text);
@@ -91,7 +91,7 @@ test.describe('Ant Knight', () => {
     let h = await hud();
     expect(h.fill).toBe(70);
     expect(h.ghost).toBe(100);                                          // grey part still there
-    const c = await pixel(page, 26 + 104 + Math.round(340 * 0.78), 22 + 30 + 27); // inside the lost part, under the HP number
+    const c = await pixel(page, 26 + 104 + Math.round(340 * 0.78), 22 + 34 + 15); // inside the lost part, under the HP number
     expect(Math.abs(c[0] - c[2])).toBeLessThan(40);                     // grey/white, not coral
     await until(page, s => s.hpShown === 70 && s.hud.x === 26);        // drained, shake over
     await page.evaluate(() => window.__ak.scene.damage(50));            // 20 HP left
@@ -110,7 +110,7 @@ test.describe('Ant Knight', () => {
     await until(page, s => s.mode === 'blockHold');
     const hp = await page.evaluate(() => window.__ak.scene.damage(50));
     await page.keyboard.up('k');
-    expect(hp).toBe(90);
+    expect(hp).toBe(85); // 70% stopped (D-38)
   });
 
   test('embers and bokeh drift with a changing wind', async ({ page }) => {
@@ -176,10 +176,9 @@ test.describe('Ant Knight', () => {
     await until(page, (s, y0) => !s.onGround && s.y < y0 - 30, y0);
     await page.keyboard.up('ArrowUp');
     await until(page, s => s.onGround);
-    await settle(page, 200);
+    await until(page, s => s.mode === 'idle'); // after the short landing crouch
     const s = await state(page);
     expect(Math.abs(s.y - y0)).toBeLessThan(2);
-    expect(s.mode).toBe('idle');
   });
 
   test('Space also jumps', async ({ page }) => {
@@ -238,6 +237,32 @@ test.describe('Ant Knight', () => {
     await page.keyboard.up('ArrowRight');
     await until(page, s => s.mode === 'blockOut' || s.mode === 'idle');
     await until(page, s => s.mode === 'idle');
+  });
+
+  test('blocking: 70% stopped, a thin guard bar drains; hits in a row break it red, knock the knight away and daze it (D-38)', async ({ page }) => {
+    await page.keyboard.down('k');
+    await until(page, s => s.mode === 'blockHold');
+    const hit = () => page.evaluate(() => { const sc = window.__ak.scene;
+      return sc.hitResult({ dmg: 20, sourceX: sc.player.x + 150, knock: { dist: 60, ms: 200 } }); });
+    let r = await hit();
+    expect(r).toMatchObject({ blocked: true, guardBreak: false, dmg: 6 });
+    let s = await state(page);
+    expect(s).toMatchObject({ hp: 94, guardBroken: false });
+    expect(s.guard).toBeLessThan(100);
+    await until(page, () => window.__ak.scene.guardAlpha > 0.9); // white bar over the head
+    await until(page, s => s.mode === 'blockHold'); // the small block push-back is over
+    await page.evaluate(() => { window.__ak.scene.combat.iUntil = 0; }); // next hit right away
+    r = await hit();
+    expect(r).toMatchObject({ blocked: true, guardBreak: true });
+    s = await state(page);
+    const x0 = s.x;
+    expect(s).toMatchObject({ guardBroken: true, mode: 'hurt' });
+    await until(page, (s, x0) => s.x < x0 - 150 && s.mode === 'stunned', x0); // knocked away from the hit, dazed
+    expect((await state(page)).anim).toBe('stunned');
+    await until(page, s => s.mode === 'idle' || s.mode.startsWith('block'), null, 30000);
+    await until(page, s => !s.guardBroken && s.guard === 100, null, 30000);   // refilled
+    await until(page, s => s.mode === 'blockHold');                          // K still held: shield back up
+    await page.keyboard.up('k');
   });
 
   test('K does not block in the air', async ({ page }) => {

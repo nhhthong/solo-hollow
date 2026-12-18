@@ -1,0 +1,33 @@
+{
+  "id": "beetle",
+  "frameWidth": 460,
+  "frameHeight": 420,
+  "originX": 0.5,
+  "originY": 0.9524,
+  "sheets": {
+    "idle": 6, "walk": 8, "charge_windup": 4, "charge_run": 6, "wall_stuck": 4, "scoop": 6, "stomp": 6,
+    "fly_up": 4, "fly_down": 3, "land_exposed": 4, "hiss": 5, "pincer_windup": 4, "pincer_hold": 3,
+    "throw": 4, "burrow_stomp": 5, "transform": 8, "stagger": 4, "death": 10
+  },
+  "anims": {
+    "idle": { "sheet": "idle", "rate": 8, "repeat": -1 },
+    "walk": { "sheet": "walk", "rate": 11, "repeat": -1 },
+    "charge_windup": { "sheet": "charge_windup", "rate": 7, "repeat": 0 },
+    "charge_run": { "sheet": "charge_run", "rate": 16, "repeat": -1 },
+    "wall_stuck": { "sheet": "wall_stuck", "rate": 6, "repeat": -1 },
+    "scoop": { "sheet": "scoop", "start": 2, "end": 5, "rate": 10, "repeat": 0 },
+    "stomp_raise": { "sheet": "stomp", "start": 0, "end": 2, "rate": 5, "repeat": 0 },
+    "stomp_slam": { "sheet": "stomp", "start": 3, "end": 5, "rate": 10, "repeat": 0 },
+    "fly_up": { "sheet": "fly_up", "rate": 6, "repeat": 0 },
+    "fly_down": { "sheet": "fly_down", "rate": 10, "repeat": 0 },
+    "land_exposed": { "sheet": "land_exposed", "rate": 8, "repeat": 0 },
+    "hiss": { "sheet": "hiss", "rate": 10, "repeat": -1 },
+    "pincer_windup": { "sheet": "pincer_windup", "rate": 7, "repeat": 0 },
+    "pincer_hold": { "sheet": "pincer_hold", "rate": 6, "repeat": -1 },
+    "throw": { "sheet": "throw", "start": 2, "end": 3, "rate": 6, "repeat": 0 },
+    "burrow_stomp": { "sheet": "burrow_stomp", "rate": 9, "repeat": -1 },
+    "transform": { "sheet": "transform", "rate": 7, "repeat": 0 },
+    "stagger": { "sheet": "stagger", "rate": 6, "repeat": -1 },
+    "death": { "sheet": "death", "rate": 10, "repeat": 0 }
+  }
+}

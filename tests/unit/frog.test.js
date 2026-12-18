@@ -119,6 +119,7 @@ describe('frog skills', () => {
     const { ctx } = runSkill(frog, 'tripleCombo', { x: 1180, bossX: 1400, block: true });
     const real = ctx.hits.filter(h => h.dmg > 0);
     expect(real.slice(0, 2)).toMatchObject([{ blocked: true }, { blocked: true }]);
+    expect(real.filter(h => h.blocked)).toHaveLength(2); // each cut lands once, not once per frame (D-38)
     expect(ctx.hits.find(h => h.unblockable)).toMatchObject({ dmg: 20, blocked: false });
     expect(evs(ctx, 'recover')[0].ms).toBe(900);
   });
