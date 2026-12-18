@@ -2,16 +2,17 @@
 // (art.js, assets/bosses/<id>/), greybox shapes otherwise.
 import { createFight, tick, snapshot, startSkill, damageBoss, ARENA, bossRect, entRect } from './fight.js';
 import { TELE_COLORS, THRESHOLDS } from './bossLogic.js';
-import { activeFx } from '../logic.js';
+import { activeFx, activeDots } from '../logic.js';
 import { ROSTER, byId } from './defs/index.js';
 import { FireflyView } from './fireflyView.js';
-import { BOSS_ART, pickAnim, animConfigs, fxConfigs, entArt, eventFx } from './art.js';
+import { BOSS_ART, pickAnim, animConfigs, fxConfigs, entArt, eventFx, PHASE_TINTS } from './art.js';
 import { newHpBar, hpBarStep, hpBarHit, hpBarLook } from '../hpbar.js';
+
+/** y to draw an FX sprite at: its origin sits on the entity's bottom (ground FX), top (hanging FX) or centre. */
+const fxY = (e, m) => (m.originY > 0.6 ? e.y + e.h / 2 : m.originY < 0.3 ? e.y - e.h / 2 : e.y);
 
 const DEPTH = { boss: 4.8, ents: 6, blind: 23, debug: 25, hud: 30 };
 const BAR = { w: 860, h: 12, y: 680 };
-// Elytra dries from black to olive as the beetle weakens (diegetic HP): a light tint per phase on the art.
-const PHASE_TINT = [0xffffff, 0xf2eee0, 0xe6e2c0, 0xdad6a4];
 const ENT_COLORS = { shot: 0xe8d6a0, rock: 0x8c7b6a, egg: 0xd8e8b0, minion: 0x9a8a6a, zone: 0xff9a2e, hitbox: 0xffffff, mud: 0x4a2c1c, maggot: 0xe8e0c0,
   line: 0xf4f8ff, sweep: 0xf4f8ff, puddle: 0x6ac020, glob: 0x8ae03a, ring: 0xc8e0ff, drop: 0x7ab8e0,
   needle: 0xd8d8d8, markNeedle: 0xff9a2e, mist: 0x9ad04a, smoke: 0xb8a890, soldier: 0xe0b020, nest: 0xc8b890, bee: 0xe0b020 };
@@ -27,6 +28,7 @@ export class BossArena {
     this.reduceFlashes = false; // flash codes as a steady lamp + symbol (settings checkbox)
     this.timescale = 1;
     this.flashUntil = 0;
+    this.dripAt = 0;
     this.lockUntil = 0;
     this.g = scene.add.graphics().setDepth(DEPTH.boss);
     this.ge = scene.add.graphics().setDepth(DEPTH.ents);
@@ -279,9 +281,11 @@ export class BossArena {
     if (!name) { sp.setVisible(false); gl.setVisible(false); return; }
     const key = `boss.${f.def.id}.${name}`;
     if (sp.anims.currentAnim?.key !== key) sp.play(key);
-    sp.setPosition(s.x, s.y).setFlipX(s.facing < 0).setAlpha(alpha).setVisible(true);
+    // a flyer stays where it died in the sim: let its art drop to the floor (2400 px/s²) while the death anim plays
+    const y = s.state === 'dead' && f.def.flying ? Math.min(f.arena.groundY, s.y + 0.0012 * (f.t - this.deadAt) ** 2) : s.y;
+    sp.setPosition(s.x, y).setFlipX(s.facing < 0).setAlpha(alpha).setVisible(true);
     if (flash) sp.setTintFill(0xffffff);
-    else sp.setTint(s.state === 'stagger' ? 0xa8a8b4 : PHASE_TINT[s.phase - 1] ?? 0xffffff);
+    else sp.setTint(s.state === 'stagger' ? 0xa8a8b4 : PHASE_TINTS[f.def.id]?.[s.phase - 1] ?? 0xffffff);
     const gc = s.tele ? TELE_COLORS[s.tele] ?? TELE_COLORS.normal : s.state === 'transform' ? 0xffd890 : s.dmgMul > 1 ? 0x9ef0ff : null;
     if (gc === null || alpha < 1) { gl.setVisible(false); return; }
     const pulse = 0.5 + 0.5 * Math.sin(gt / 70);
@@ -294,13 +298,30 @@ export class BossArena {
     const spec = entArt(this.id, e);
     if (!spec) return false;
     const key = `boss.${this.id}.fx_${spec.fx}`, m = this.art.fx[spec.fx];
+    if (spec.tile) return this.drawTiles(e, key, m);
     let sp = this.fxSprites.get(e);
     if (!sp) { sp = this.scene.add.sprite(0, 0, key).setDepth(DEPTH.ents); this.fxSprites.set(e, sp); }
     if (spec.frame !== undefined) { sp.anims.stop(); if (sp.texture.key !== key || sp.frame.name !== spec.frame) sp.setTexture(key, spec.frame); }
     else if (sp.anims.currentAnim?.key !== key) sp.play(key);
-    const y = m.originY > 0.5 ? e.y + e.h / 2 : e.y; // ground FX stand on the entity's bottom
-    sp.setOrigin(m.originX, m.originY).setPosition(e.x, y).setFlipX(spec.flipX).setRotation(spec.rot ?? 0);
-    sp.endFx = spec.endFx;
+    sp.setOrigin(m.originX, m.originY).setPosition(e.x, fxY(e, m)).setFlipX(spec.flipX).setRotation(spec.rot ?? 0);
+    sp.endFx = spec.endFx; sp.endAt = [e.x, e.y];
+    return true;
+  }
+
+  /** A row of FX tiles across the entity (mud), each starting on another frame so they don't pulse together. */
+  drawTiles(e, key, m) {
+    let c = this.fxSprites.get(e);
+    if (!c) {
+      const n = Math.ceil(e.w / m.frameWidth), sx = e.w / (n * m.frameWidth);
+      c = this.scene.add.container(0, 0).setDepth(DEPTH.ents);
+      for (let i = 0; i < n; i++) {
+        const t = this.scene.add.sprite((i + 0.5) * m.frameWidth * sx, 0, key).setOrigin(0.5, m.originY).setScale(sx, 1);
+        t.play({ key, startFrame: (i * 3) % m.frames });
+        c.add(t);
+      }
+      this.fxSprites.set(e, c);
+    }
+    c.setPosition(e.x - e.w / 2, fxY(e, m));
     return true;
   }
 
@@ -308,7 +329,7 @@ export class BossArena {
   endEntFx(seen) {
     for (const [e, sp] of this.fxSprites) {
       if (seen.has(e)) continue;
-      if (sp.endFx && e.dead) this.playOnce(sp.endFx, sp.x, sp.y);
+      if (sp.endFx && e.dead) this.playOnce(sp.endFx, ...sp.endAt);
       sp.destroy();
       this.fxSprites.delete(e);
     }
@@ -390,6 +411,10 @@ export class BossArena {
   drawKnightFx() {
     const sc = this.scene, gb = this.gb, p = sc.player.body, fx = activeFx(sc.combat, sc.gt);
     gb.clear();
+    if (this.art?.fx?.blood_drip && sc.gt >= this.dripAt && activeDots(sc.combat, sc.gt).includes('bleed')) { // horsefly S4
+      this.dripAt = sc.gt + 380;
+      this.playOnce('blood_drip', p.center.x + (Math.random() - 0.5) * 36, p.top + p.height * (0.3 + Math.random() * 0.2));
+    }
     if (!fx.length || !this.fight) return;
     const x = p.center.x, y = p.center.y;
     if (fx.includes('mark')) gb.lineStyle(6, 0xff9a2e, 0.5 + 0.3 * Math.sin(sc.gt / 120)).strokeCircle(x, y, 70);

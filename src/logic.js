@@ -55,6 +55,22 @@ export const LAYERS = Object.freeze([
   { key: 'frame', blur: 0, file: 'assets/bg/frame.webp', factor: 0, width: 1440, height: 720, y: 0, copies: 1, depth: 20, tint: 0xffffff },
 ]);
 
+/**
+ * Arena art of one boss fight, drawn in place of the room's layers (same keys, factors and depths). Only the
+ * fields that differ. Horsefly: Drowned Marsh; its floor's walkable edge is at 860 of 1080, 10 px under the feet.
+ */
+export const ARENA_LAYERS = Object.freeze({
+  horsefly: {
+    back: { tex: 'marsh_back', file: 'assets/bg/marsh_back.webp', blur: 1.4, tint: 0xa4a8b4 },
+    mid: { tex: 'marsh_mid', file: 'assets/bg/marsh_mid.webp', blur: 0.8, tint: 0xc4c4cc },
+    floor: { tex: 'marsh_floor', file: 'assets/bg/marsh_floor.webp', y: CONFIG.groundY + 10 - 860 },
+    frame: { tex: 'marsh_frame', file: 'assets/bg/marsh_frame.webp' },
+  },
+});
+
+/** The layers a fight with boss `id` draws (the room's when it has no arena art); each has tex, its texture key. */
+export const layersFor = id => LAYERS.map(l => ({ ...l, tex: l.key, ...ARENA_LAYERS[id]?.[l.key] }));
+
 /** Width a layer must cover so no gap shows anywhere in the world. */
 export const requiredWidth = (factor, view = CONFIG.width, world = CONFIG.worldWidth) =>
   view + (world - view) * factor;
