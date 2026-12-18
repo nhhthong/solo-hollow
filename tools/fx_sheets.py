@@ -3,7 +3,7 @@
 # Each source is 4 frames of 512x512 on a green screen. Keys it, removes green spill (no FX here is green),
 # the watermark and stray specks, crops all frames to one shared box, scales to game size.
 # "wave" is the travelling shockwave: the right-hand dust burst of shockwave frames 1-2.
-import sys, json, os, re, warnings; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sys, json, os, re; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sheet_key import *
 D = sys.argv[1].rstrip('/') + '/'
 OUT = sys.argv[2] if len(sys.argv) > 2 else 'assets/bosses/beetle'
@@ -18,44 +18,11 @@ FX = {
     'grub_erupt': ('grub_erupt', [0, 1, 2, 3], (0, 512), 0.55, 'bottom'),
 }
 
-# The watermark is one semi-transparent white star at the same spot in every sheet. Estimate its alpha from
-# the pixels that are plain key green in each sheet, then un-blend it (orig = (out - a*255) / (1 - a)) so
-# the art under it comes back instead of a hole.
-BOX = (-172, -62, -178, -58)   # rows, cols from the bottom-right corner
-
-def star_alpha():
-    ests = []
-    for f in sorted(os.listdir(D)):
-        if not (f.startswith('fx_beetle_') and f.endswith('.png')): continue
-        a = np.array(Image.open(D + f).convert('RGB')).astype(float)
-        bg = a[-60:, -60:].reshape(-1, 3).mean(0)
-        b = a[BOX[0]:BOX[1], BOX[2]:BOX[3]]
-        green = (b[..., 1] > 200) & (b[..., 0] < 180) & (b[..., 2] < 180)
-        al = ((b[..., 0] - bg[0]) / (255 - bg[0]) + (b[..., 2] - bg[2]) / (255 - bg[2])) / 2
-        ests.append(np.where(green, al, np.nan))
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
-        e = np.nanmedian(ests, 0)
-    m = np.nan_to_num(e) > 0.15
-    lab, k = nd.label(m)
-    star = lab == 1 + np.argmax(nd.sum(m, lab, range(1, k + 1)))
-    ys, xs = np.nonzero(star)
-    level = np.median(e[star])
-    # pixels hidden by art in every sheet: take them from the star's 4-fold mirror images
-    yy, xx = np.mgrid[:e.shape[0], :e.shape[1]]
-    my = np.clip(np.round(2 * ys.mean() - yy).astype(int), 0, e.shape[0] - 1)
-    mx = np.clip(np.round(2 * xs.mean() - xx).astype(int), 0, e.shape[1] - 1)
-    star = nd.binary_fill_holes(star | star[my, xx] | star[yy, mx] | star[my, mx])
-    a = np.where(star, level, 0.0)
-    rim = (star & ~nd.binary_erosion(star)) | (nd.binary_dilation(star) & ~star & (np.nan_to_num(e) > 0.03))
-    rim &= ~np.isnan(e)
-    a[rim] = np.clip(e[rim], 0, level)                                          # soft anti-aliased edge
-    return a
+BOX = (-172, -62, -178, -58)   # watermark star: rows, cols from the bottom-right corner
 
 def clean(src):
     raw = np.array(Image.open(D + f'fx_beetle_{src}.png').convert('RGB')).astype(float)
-    b = raw[BOX[0]:BOX[1], BOX[2]:BOX[3]]
-    b[:] = np.clip((b - STAR[..., None] * 255) / (1 - STAR[..., None]), 0, 255)
+    unblend_star(raw, STAR, BOX)
     rgba = key_out(Image.fromarray(raw.astype(np.uint8)), 40)
     p = rgba[..., :3].astype(int)
     p[..., 1] = np.minimum(p[..., 1], np.maximum(p[..., 0], p[..., 2]) + 6)   # despill: nothing here is green
@@ -85,7 +52,7 @@ def build(name, src, idx, xr, s, anchor, rgba):
         oy = round(float((rows.max() - 4) / fh), 4)
     return {'frames': len(cells), 'frameWidth': fw, 'frameHeight': fh, 'originX': 0.5, 'originY': oy}
 
-STAR = star_alpha()
+STAR = star_template([D + f for f in sorted(os.listdir(D)) if f.startswith('fx_beetle_') and f.endswith('.png')], BOX)
 cache = {}
 fx = {}
 for name, (src, idx, xr, s, anchor) in FX.items():

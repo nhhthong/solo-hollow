@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { step, initialState, CONFIG, ANIMS, SHEETS, SHEET_FRAMES, LAYERS, PLATFORMS, requiredWidth, screenX, applyDamage, hpFraction, stickInput } from '../../src/logic.js';
+import { step, initialState, CONFIG, ANIMS, SHEETS, SHEET_FRAMES, LAYERS, ARENA_LAYERS, layersFor, PLATFORMS, requiredWidth, screenX, applyDamage, hpFraction, stickInput } from '../../src/logic.js';
 
 const NONE = { left: false, right: false, jump: false, attack: false, block: false };
 const GROUND = { onGround: true, vy: 0, animDone: false };
@@ -162,6 +162,21 @@ describe('parallax layers', () => {
   it.each(LAYERS.map(l => [l.key, l]))('%s covers the full view height', (_, l) => {
     expect(l.y).toBeLessThanOrEqual(0);
     expect(l.y + l.height).toBeGreaterThanOrEqual(CONFIG.height);
+  });
+  it('a boss arena (horsefly marsh) swaps the art of all four layers and keeps their scroll factors and depths', () => {
+    const room = layersFor(null), marsh = layersFor('horsefly');
+    expect(room.map(l => l.tex)).toEqual(['back', 'mid', 'floor', 'frame']);
+    expect(layersFor('beetle')).toEqual(room); // no arena art: the room's layers
+    expect(marsh.map(l => l.tex)).toEqual(['marsh_back', 'marsh_mid', 'marsh_floor', 'marsh_frame']);
+    for (const [i, l] of marsh.entries()) {
+      expect(l.key).toBe(room[i].key);
+      expect(l.factor).toBe(room[i].factor);
+      expect(l.depth).toBe(room[i].depth);
+      expect(l.width).toBeGreaterThanOrEqual(requiredWidth(l.factor));
+      expect(l.y).toBeLessThanOrEqual(0);
+      expect(l.y + l.height).toBeGreaterThanOrEqual(CONFIG.height);
+    }
+    expect(Object.keys(ARENA_LAYERS.horsefly)).toEqual(['back', 'mid', 'floor', 'frame']);
   });
   it('requiredWidth is the view width for a fixed layer and the world width for factor 1', () => {
     expect(requiredWidth(0)).toBe(CONFIG.width);

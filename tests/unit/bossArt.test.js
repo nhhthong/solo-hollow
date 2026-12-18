@@ -14,12 +14,16 @@ function webpSize(file) {
 describe('boss art manifests (README §2.2)', () => {
   for (const id of BOSS_ART) {
     const m = manifest(id);
-    it(`${id}: every sheet is a webp strip of frameWidth × frames`, () => {
+    it(`${id}: every sheet is a webp of whole frames, in a strip or a grid that holds them all`, () => {
       expect(m.id).toBe(id);
       const files = readdirSync(`assets/bosses/${id}`).filter(f => f.endsWith('.webp') && !f.startsWith('fx_')).map(f => f.slice(0, -5));
       expect(files.sort()).toEqual(Object.keys(m.sheets).sort());
       for (const [sheet, n] of Object.entries(m.sheets)) {
-        expect(webpSize(artPath(id, `${sheet}.webp`)), sheet).toEqual({ w: m.frameWidth * n, h: m.frameHeight });
+        const { w, h } = webpSize(artPath(id, `${sheet}.webp`)), cols = w / m.frameWidth, rows = h / m.frameHeight;
+        expect(Number.isInteger(cols) && Number.isInteger(rows), sheet).toBe(true);
+        expect(cols * rows, sheet).toBeGreaterThanOrEqual(n);
+        expect(cols * (rows - 1), sheet).toBeLessThan(n); // no empty row
+        if (rows > 1) expect(w, sheet).toBeLessThanOrEqual(4096); // a grid only where a strip would pass the GPU limit
       }
     });
     it(`${id}: every FX sheet is a webp strip of frameWidth × frames`, () => {
@@ -55,7 +59,7 @@ describe('pickAnim (beetle)', () => {
   const pick = (o, t, ctx) => pickAnim('beetle', snap(o), t ? { t } : null, ctx);
 
   it('bosses without art fall back to the greybox', () => {
-    expect(pickAnim('horsefly', snap(), null)).toBeUndefined();
+    expect(pickAnim('frog', snap(), null)).toBeUndefined();
   });
 
   it('maps states and skill steps to the right animation', () => {
@@ -116,14 +120,14 @@ describe('beetle FX (entArt, eventFx)', () => {
   it('other entities and bosses without FX keep the greybox', () => {
     expect(entArt('beetle', ent({ kind: 'zone', tag: 'shadow' }))).toBeNull();
     expect(entArt('beetle', ent({ kind: 'hitbox' }))).toBeNull();
-    expect(entArt('horsefly', ent({ kind: 'wave', vx: 1 }))).toBeNull();
+    expect(entArt('frog', ent({ kind: 'wave', vx: 1 }))).toBeNull();
   });
 
   it('a slam on the floor (stomp, dive landing) plays the shockwave', () => {
     expect(eventFx('beetle', 'stomp')).toEqual({ fx: 'shockwave' });
     expect(eventFx('beetle', 'land')).toEqual({ fx: 'shockwave' });
     expect(eventFx('beetle', 'wallHit')).toBeNull();
-    expect(eventFx('horsefly', 'land')).toBeNull();
+    expect(eventFx('frog', 'land')).toBeNull();
   });
 
   it('every FX that entArt and eventFx name is in the manifest', () => {
@@ -134,5 +138,86 @@ describe('beetle FX (entArt, eventFx)', () => {
       if (a.endFx) expect(m.fx).toHaveProperty(a.endFx);
     }
     expect(m.fx).toHaveProperty(eventFx('beetle', 'stomp').fx);
+  });
+});
+
+describe('horsefly art (pickAnim, entArt, eventFx)', () => {
+  const m = manifest('horsefly');
+  const snap = (o = {}) => ({ state: 'idle', skill: null, hidden: false, hold: null, flags: {}, ...o });
+  const pick = (o, st, ctx) => pickAnim('horsefly', snap(o), st, ctx);
+  const sk = (skill, o = {}) => ({ state: 'skill', skill, ...o });
+  const ent = o => ({ x: 0, y: 0, w: 60, h: 60, age: 0, ...o });
+
+  it('hovers with its hammer, bare while the hammer is thrown, and flies when it moves', () => {
+    expect(pick({})).toBe('idle_hover');
+    expect(pick({}, null, { moving: true })).toBe('fly');
+    expect(pick({ flags: { unarmed: true } })).toBe('unarmed_hover');
+    expect(pick({ state: 'intro' })).toBe('roar');
+    expect(pick({ state: 'stagger' })).toBe('stagger_ground');
+    expect(pick({ state: 'dead' })).toBe('death');
+  });
+
+  it('maps each skill step to its anim', () => {
+    expect(pick(sk('hammerSlam'), { t: 'fly', to: 'above' })).toBe('slam_windup');
+    expect(pick(sk('hammerSlam'), { t: 'telegraph' })).toBe('slam_windup');
+    expect(pick(sk('hammerSlam'), { t: 'fly', to: 'ground' })).toBe('slam_drop');
+    expect(pick(sk('hammerSlam', { flags: { stuck: true } }), { t: 'recover' })).toBe('hammer_stuck');
+    expect(pick(sk('hammerSlam'), { t: 'fly', to: 'hover' })).toBe('fly');
+    expect(pick(sk('hammerSpin'), { t: 'dash' })).toBe('spin');
+    expect(pick(sk('hammerThrow'), { t: 'telegraph' })).toBe('throw_windup');
+    expect(pick(sk('hammerThrow'), { t: 'spawn' })).toBe('throw_release');
+    expect(pick(sk('hammerThrow', { flags: { unarmed: true } }), { t: 'waitTag' })).toBe('unarmed_hover');
+    expect(pick(sk('hammerThrow'), { t: 'recover' })).toBe('catch');
+    expect(pick(sk('bloodLance'), { t: 'telegraph', kind: 'grab' })).toBe('lance_windup');
+    expect(pick(sk('bloodLance'), { t: 'lunge' })).toBe('lance_dash');
+    expect(pick(sk('bloodLance', { hold: {} }), { t: 'holdWait' })).toBe('drain');
+    expect(pick(sk('zigzagDash'), { t: 'lunge' })).toBe('zigzag');
+    expect(pick(sk('eggCeiling'), { t: 'fly', to: 'ceil' })).toBe('lay_eggs');
+    expect(pick(sk('mudFlood'), { t: 'telegraph' })).toBe('roar');
+  });
+
+  it('every pick of every horsefly skill and step exists in the manifest, and every anim is used', () => {
+    const def = byId('horsefly');
+    const skills = [...Object.keys(def.skills), ...Object.keys(def.extraSkills ?? {})];
+    const states = ['idle', 'intro', 'stagger', 'transform', 'dead', 'skill'];
+    const steps = [null, { t: 'telegraph' }, { t: 'telegraph', kind: 'grab' }, { t: 'face' }, { t: 'lock' }, { t: 'lunge' }, { t: 'dash' },
+      { t: 'spawn' }, { t: 'spawn', kind: 'wave' }, { t: 'set' }, { t: 'waitTag' }, { t: 'recover' }, { t: 'wait' }, { t: 'killTag' },
+      { t: 'holdWait' }, { t: 'startPassive' }, ...['above', 'ground', 'hover', 'ceil'].map(to => ({ t: 'fly', to }))];
+    const flags = [{}, { stuck: true }, { unarmed: true }];
+    const seen = new Set();
+    for (const state of states) for (const skill of skills) for (const st of steps) for (const f of flags)
+      for (const hold of [null, {}]) for (const moving of [false, true]) {
+        const a = pick({ state, skill, flags: f, hold }, st, { moving });
+        expect(m.anims, `${state}/${skill}/${st?.t}`).toHaveProperty(a);
+        seen.add(a);
+      }
+    expect([...seen].sort()).toEqual(Object.keys(m.anims).sort());
+  });
+
+  it('entities: the hammer spins its way, eggs hang then hatch, maggots fall curled, crawl, snorkel in mud', () => {
+    expect(entArt('horsefly', ent({ kind: 'hammer', vx: -900 }))).toMatchObject({ fx: 'hammer', flipX: true });
+    expect(entArt('horsefly', ent({ kind: 'wave', vx: 500 }))).toMatchObject({ fx: 'wave', flipX: false });
+    expect(entArt('horsefly', ent({ kind: 'egg' }))).toMatchObject({ fx: 'egg_idle', endFx: 'egg_hatch' });
+    expect(entArt('horsefly', ent({ kind: 'maggot', warn: 600, armed: false }))).toBeNull();
+    expect(entArt('horsefly', ent({ kind: 'maggot', warn: 600, armed: true }))).toMatchObject({ fx: 'maggot_lunge', frame: 0 });
+    expect(entArt('horsefly', ent({ kind: 'maggot', onFloor: true, dir: -1 }))).toMatchObject({ fx: 'maggot_crawl', flipX: true });
+    expect(entArt('horsefly', ent({ kind: 'maggot', onFloor: true, submerged: true }))).toMatchObject({ fx: 'snorkel' });
+    expect(entArt('horsefly', ent({ kind: 'mud' }))).toMatchObject({ fx: 'mud', tile: true });
+    expect(entArt('horsefly', ent({ kind: 'zone', tag: 'column' }))).toBeNull(); // the tracking column stays a marker
+    expect(eventFx('horsefly', 'slam')).toEqual({ fx: 'shockwave' });
+    expect(eventFx('horsefly', 'catch')).toBeNull();
+  });
+
+  it('every FX that entArt and eventFx name is in the manifest, ground FX stand on their bottom, eggs hang by the top', () => {
+    const kinds = [{ kind: 'hammer' }, { kind: 'wave', vx: 1 }, { kind: 'egg' }, { kind: 'maggot' }, { kind: 'maggot', onFloor: true },
+      { kind: 'maggot', onFloor: true, submerged: true }, { kind: 'mud' }];
+    for (const k of kinds) {
+      const a = entArt('horsefly', ent(k));
+      expect(m.fx, k.kind).toHaveProperty(a.fx);
+      if (a.endFx) expect(m.fx).toHaveProperty(a.endFx);
+    }
+    expect(m.fx).toHaveProperty('blood_drip'); // bleed drips (view)
+    for (const n of ['shockwave', 'wave', 'maggot_crawl', 'snorkel']) expect(m.fx[n].originY, n).toBeGreaterThan(0.6);
+    for (const n of ['egg_idle', 'mud', 'blood_drip']) expect(m.fx[n].originY, n).toBeLessThan(0.3);
   });
 });

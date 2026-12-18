@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
-import { CONFIG, SHEETS, SHEET_FRAMES, LAYERS } from '../../src/logic.js';
+import { CONFIG, SHEETS, SHEET_FRAMES, LAYERS, ARENA_LAYERS, layersFor } from '../../src/logic.js';
 
 const { width: FW, height: FH, baseline } = CONFIG.frame;
 const load = n => PNG.sync.read(readFileSync(new URL(`../../assets/${n}.png`, import.meta.url)));
@@ -60,6 +60,10 @@ const webp = p => webpSize(readFileSync(new URL(`../../${p}`, import.meta.url)))
 
 describe('parallax art files', () => {
   it.each(LAYERS.map(l => [l.key, l]))('%s file has the size the layer is drawn at', (_, l) => {
+    expect(webp(l.file)).toEqual([l.width, l.height]);
+  });
+  const arenas = Object.keys(ARENA_LAYERS).flatMap(id => layersFor(id).filter(l => l.tex !== l.key).map(l => [`${id} ${l.key}`, l]));
+  it.each(arenas)('%s arena file has the size the layer is drawn at', (_, l) => {
     expect(webp(l.file)).toEqual([l.width, l.height]);
   });
 });

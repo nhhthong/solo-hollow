@@ -1,0 +1,40 @@
+{
+  "id": "horsefly",
+  "frameWidth": 372,
+  "frameHeight": 320,
+  "originX": 0.5,
+  "originY": 0.9812,
+  "sheets": {"idle_hover": 6, "fly": 4, "slam_windup": 4, "slam_drop": 2, "hammer_stuck": 4, "spin": 6, "throw": 3, "catch": 3, "unarmed_hover": 6, "lance_windup": 4, "lance_dash": 2, "drain": 4, "zigzag": 3, "lay_eggs": 6, "roar": 8, "stagger_ground": 4, "death": 9},
+  "anims": {
+    "idle_hover": {"sheet": "idle_hover", "rate": 10, "repeat": -1},
+    "fly": {"sheet": "fly", "rate": 12, "repeat": -1},
+    "slam_windup": {"sheet": "slam_windup", "rate": 8, "repeat": 0},
+    "slam_drop": {"sheet": "slam_drop", "rate": 12, "repeat": 0},
+    "hammer_stuck": {"sheet": "hammer_stuck", "rate": 6, "repeat": -1},
+    "spin": {"sheet": "spin", "rate": 16, "repeat": -1},
+    "throw_windup": {"sheet": "throw", "start": 0, "end": 1, "rate": 6, "repeat": 0},
+    "throw_release": {"sheet": "throw", "start": 2, "end": 2, "rate": 10, "repeat": 0},
+    "catch": {"sheet": "catch", "rate": 8, "repeat": 0},
+    "unarmed_hover": {"sheet": "unarmed_hover", "rate": 10, "repeat": -1},
+    "lance_windup": {"sheet": "lance_windup", "rate": 8, "repeat": 0},
+    "lance_dash": {"sheet": "lance_dash", "rate": 12, "repeat": -1},
+    "drain": {"sheet": "drain", "rate": 6, "repeat": -1},
+    "zigzag": {"sheet": "zigzag", "rate": 12, "repeat": -1},
+    "lay_eggs": {"sheet": "lay_eggs", "rate": 8, "repeat": 0},
+    "roar": {"sheet": "roar", "rate": 10, "repeat": 0},
+    "stagger_ground": {"sheet": "stagger_ground", "rate": 6, "repeat": -1},
+    "death": {"sheet": "death", "rate": 10, "repeat": 0}
+  },
+  "fx": {
+    "hammer": {"frames": 8, "frameWidth": 141, "frameHeight": 161, "originX": 0.5, "originY": 0.5},
+    "shockwave": {"frames": 4, "frameWidth": 330, "frameHeight": 235, "originX": 0.5, "originY": 0.9319},
+    "wave": {"frames": 2, "frameWidth": 63, "frameHeight": 90, "originX": 0.5, "originY": 0.9111},
+    "egg_idle": {"frames": 4, "frameWidth": 96, "frameHeight": 122, "originX": 0.5, "originY": 0.0082},
+    "egg_hatch": {"frames": 4, "frameWidth": 120, "frameHeight": 104, "originX": 0.5, "originY": 0.5},
+    "maggot_crawl": {"frames": 4, "frameWidth": 84, "frameHeight": 40, "originX": 0.5, "originY": 0.875},
+    "maggot_lunge": {"frames": 4, "frameWidth": 90, "frameHeight": 61, "originX": 0.5, "originY": 0.918},
+    "mud": {"frames": 4, "frameWidth": 107, "frameHeight": 90, "originX": 0.5, "originY": 0.2778},
+    "snorkel": {"frames": 4, "frameWidth": 44, "frameHeight": 46, "originX": 0.5, "originY": 0.8913},
+    "blood_drip": {"frames": 4, "frameWidth": 29, "frameHeight": 44, "originX": 0.5, "originY": 0.0227}
+  }
+}

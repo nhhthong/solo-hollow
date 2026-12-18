@@ -1,4 +1,4 @@
-import { CONFIG, ANIMS, SHEETS, LAYERS, GUARD, initialState, step, applyDamage, hpFraction, newCombat, resolveHit, guardStep, attackBox, dotDamage, activeDots, activeFx, confuseInput, knightSlow } from './logic.js';
+import { CONFIG, ANIMS, SHEETS, LAYERS, ARENA_LAYERS, layersFor, GUARD, initialState, step, applyDamage, hpFraction, newCombat, resolveHit, guardStep, attackBox, dotDamage, activeDots, activeFx, confuseInput, knightSlow } from './logic.js';
 import { BossArena } from './boss/view.js';
 import { BOSS_ART, artPath } from './boss/art.js';
 import { newHpBar, hpBarStep, hpBarHit, hpBarShake, hpBarLook } from './hpbar.js';
@@ -54,6 +54,7 @@ export class MainScene extends Phaser.Scene {
       this.load.spritesheet(n, `assets/${n}.png`, { frameWidth: CONFIG.frame.width, frameHeight: CONFIG.frame.height });
     }
     for (const l of LAYERS) this.load.image(l.key, l.file);
+    for (const arena of Object.values(ARENA_LAYERS)) for (const l of Object.values(arena)) if (l.tex) this.load.image(l.tex, l.file);
     // Boss art (README §2.2): manifest first, then its sheets; bosses without art stay greybox.
     for (const id of BOSS_ART) {
       const key = `boss.${id}.manifest`;
@@ -188,6 +189,21 @@ export class MainScene extends Phaser.Scene {
           .setTint(l.tint));
       }
       this.layers[l.key] = parts;
+    }
+    this.arena = null;
+    this.events.on('bossStart', ({ id }) => this.setArena(id));
+    this.events.on('bossResult', r => { if (!r) this.setArena(null); }); // null: left the fight
+  }
+
+  /** Draw boss `id`'s own arena art (logic.js ARENA_LAYERS), or the room's for null / a boss without one. */
+  setArena(id) {
+    const key = ARENA_LAYERS[id] ? id : null;
+    if (key === this.arena) return;
+    this.arena = key;
+    for (const l of layersFor(key)) {
+      for (const img of this.layers[l.key]) {
+        img.setTexture(l.tex).setPosition(img.x, l.y).setDisplaySize(l.width, l.height).setTint(l.tint);
+      }
     }
   }
 
@@ -570,8 +586,9 @@ export class MainScene extends Phaser.Scene {
       hud: { x: this.hud.x, y: this.hud.y, depth: this.hud.depth, scroll: this.hud.scrollFactorX },
       embers: this.embers.getAliveParticleCount(), bokeh: this.bokeh.getAliveParticleCount(),
       wind: this.wind,
+      arena: this.arena,
       layers: Object.fromEntries(Object.entries(this.layers).map(([k, parts]) =>
-        [k, parts.map(i => ({ x: i.x, y: i.y, factor: i.scrollFactorX, depth: i.depth, flipX: i.flipX, w: i.displayWidth }))])),
+        [k, parts.map(i => ({ x: i.x, y: i.y, factor: i.scrollFactorX, depth: i.depth, flipX: i.flipX, w: i.displayWidth, tex: i.texture.key }))])),
     };
   }
 }
