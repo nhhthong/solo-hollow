@@ -209,6 +209,30 @@ test.describe('boss 02 horsefly', () => {
     await until(page, s => s.boss.ents.some(e => e.kind === 'egg'), null, 30000);
   });
 
+  test('hovering, flying and unarmed sheets draw the boss at one size (I-9)', async ({ page }) => {
+    // Largest pale skull over each sheet's frames (frames where the scarf hides part of it don't count).
+    const head = await page.evaluate(() => Object.fromEntries(['idle_hover', 'fly', 'unarmed_hover'].map(n => {
+      const tex = window.__ak.scene.textures.get(`boss.horsefly.${n}`), img = tex.getSourceImage();
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, c.width, c.height).data;
+      let best = 0;
+      for (const name of tex.getFrameNames()) {
+        const f = tex.get(name); let px = 0;
+        for (let y = f.cutY; y < f.cutY + f.cutHeight; y++) for (let x = f.cutX; x < f.cutX + f.cutWidth; x++) {
+          const o = (y * c.width + x) * 4;
+          if (d[o + 3] > 200 && d[o] > 200 && d[o + 1] > 185 && d[o + 2] > 185) px++;
+        }
+        best = Math.max(best, px);
+      }
+      return [n, best];
+    })));
+    for (const n of ['fly', 'unarmed_hover']) {
+      expect(Math.sqrt(head[n] / head.idle_hover), n).toBeGreaterThan(0.92);
+      expect(Math.sqrt(head[n] / head.idle_hover), n).toBeLessThan(1.08);
+    }
+  });
+
   test('its body hits (dash, spin, slam) draw no box over the sprite (I-8)', async ({ page }) => {
     await page.keyboard.press('u');
     await page.keyboard.press('g');
