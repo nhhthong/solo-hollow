@@ -1,4 +1,4 @@
-# Knight action sheets (run, hurt, death, stunned, land, grabbed) -> assets/<name>.png.
+# Knight action sheets (run, hurt, death, stunned, land, grabbed) -> assets/<name>.webp.
 # usage: python3 tools/knight_anims.py <dir with knight_<name>.png> [out dir, default assets]
 # Keys the green screen, keeps the knight (drops the watermark and specks), scales each sheet so the
 # head matches idle, puts the feet on the baseline and the head at idle's x; a frame too wide for
@@ -58,6 +58,6 @@ for n,cnt in N.items():
         if px<0 or py<0 or px+w>FW or py+h>FH: clip+=1
         pad=Image.new('RGBA',(FW+2*w,FH+2*h)); pad.alpha_composite(part,(px+w,py+h))
         sheet.alpha_composite(pad.crop((w,h,w+FW,h+FH)),(i*FW,0))
-    sheet.save(f'{OUT}/{n}.png',optimize=True)
+    sheet.save(f'{OUT}/{n}.webp','WEBP',quality=85,method=6,alpha_quality=85)
     out[n]={"ext":ext,'scale':round(s,3),'areas':[int(a) for a in areas],'dropped':len(drop),'clipped':clip}
 print(json.dumps(out,indent=0))

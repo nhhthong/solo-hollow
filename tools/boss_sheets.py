@@ -74,6 +74,6 @@ for n in N:
         if py<0 or w>FW or h>FH: clip+=1
         pad=Image.new('RGBA',(FW+2*w,FH+2*h)); pad.alpha_composite(part,(px+w,py+h))
         sheet.alpha_composite(pad.crop((w,h,w+FW,h+FH)),(i*FW,0))
-    sheet.save(f'{OUT}/{n}.webp','WEBP',quality=88,method=6,alpha_quality=90)
+    sheet.save(f'{OUT}/{n}.webp','WEBP',quality=75,method=6,alpha_quality=80)
     stats[n]=dict(frames=len(fr),scale=round(float(s),3),clip=clip)
 print(json.dumps(stats))

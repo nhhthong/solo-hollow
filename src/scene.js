@@ -51,7 +51,7 @@ export class MainScene extends Phaser.Scene {
 
   preload() {
     for (const n of SHEETS) {
-      this.load.spritesheet(n, `assets/${n}.png`, { frameWidth: CONFIG.frame.width, frameHeight: CONFIG.frame.height });
+      this.load.spritesheet(n, `assets/${n}.webp`, { frameWidth: CONFIG.frame.width, frameHeight: CONFIG.frame.height });
     }
     for (const l of LAYERS) this.load.image(l.key, l.file);
     for (const arena of Object.values(ARENA_LAYERS)) for (const l of Object.values(arena)) if (l.tex) this.load.image(l.tex, l.file);

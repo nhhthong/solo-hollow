@@ -34,7 +34,7 @@ export const ANIMS = Object.freeze({
   dead: { sheet: 'death', start: 0, end: 7, rate: 10, repeat: 0 },
 });
 
-// Knight sheets (assets/<name>.png) and their frame counts; all frames are CONFIG.frame sized.
+// Knight sheets (assets/<name>.webp) and their frame counts; all frames are CONFIG.frame sized.
 export const SHEET_FRAMES = Object.freeze({ idle: 6, attack: 6, block: 6, jump: 6, run: 6, land: 3, hurt: 3, stunned: 4, grabbed: 3, death: 8 });
 export const SHEETS = Object.keys(SHEET_FRAMES);
 

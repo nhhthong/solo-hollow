@@ -121,7 +121,7 @@ for n, fr in placed.items():
     sheet = Image.new('RGBA', (FW * cols, FH * rows))
     for i, (part, dx, dy) in enumerate(fr):
         sheet.alpha_composite(part, ((i % cols) * FW + AX + dx, (i // cols) * FH + BASE + dy))
-    sheet.save(f'{OUT}/{n}.webp', 'WEBP', quality=88, method=6, alpha_quality=90)
+    sheet.save(f'{OUT}/{n}.webp', 'WEBP', quality=75, method=6, alpha_quality=80)
     sheets[n] = len(fr)
 
 # ---- FX: name: (file, frames, x range inside a cell, size in game px as ('w'|'h', px), anchor)
@@ -161,7 +161,7 @@ for name, (src, idx, xr, (dim, px), anchor) in FX.items():
     for i, c in enumerate(cs):
         part = Image.fromarray(np.ascontiguousarray(c[y0:y1, x0:x1])).convert('RGBa').resize((fw, fh), Image.LANCZOS)
         sheet.alpha_composite(part.convert('RGBA'), (i * fw, 0))
-    sheet.save(f'{OUT}/fx_{name}.webp', 'WEBP', quality=88, method=6, alpha_quality=90)
+    sheet.save(f'{OUT}/fx_{name}.webp', 'WEBP', quality=75, method=6, alpha_quality=80)
     al = np.array(sheet)[..., 3][:, :fw] > 60; rows = np.nonzero(al.any(1))[0]
     oy = {'bottom': (rows.max() - 3) / fh, 'top': rows.min() / fh, 'center': 0.5}[anchor]
     fx[name] = {'frames': len(cs), 'frameWidth': fw, 'frameHeight': fh, 'originX': 0.5, 'originY': round(float(oy), 4)}

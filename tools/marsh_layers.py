@@ -22,7 +22,7 @@ for name, (src, size, blur) in LAYERS.items():
     if blur: im = im.filter(ImageFilter.GaussianBlur(blur))
     im = im.convert('RGBA')
     if name == 'back': im = im.convert('RGB')
-    im.save(f'{OUT}/marsh_{name}.webp', 'WEBP', quality=86, method=6, alpha_quality=90)
+    im.save(f'{OUT}/marsh_{name}.webp', 'WEBP', quality=75, method=6, alpha_quality=80)
     if name == 'floor':  # walkable top edge: median over columns of the first mostly opaque row
         al = np.array(im)[..., 3]
         tops = [np.argmax(al[:, x] > 160) for x in range(0, al.shape[1], 4) if (al[:, x] > 160).any()]

@@ -43,7 +43,7 @@ def build(name, src, idx, xr, s, anchor, rgba):
     for i, c in enumerate(cells):
         part = Image.fromarray(np.ascontiguousarray(c[y0:y1, x0:x1])).convert('RGBa').resize((fw, fh), Image.LANCZOS)
         sheet.alpha_composite(part.convert('RGBA'), (i * fw, 0))
-    sheet.save(f'{OUT}/fx_{name}.webp', 'WEBP', quality=88, method=6, alpha_quality=90)
+    sheet.save(f'{OUT}/fx_{name}.webp', 'WEBP', quality=75, method=6, alpha_quality=80)
     # ground FX: origin at the lowest opaque row of the first frame's base (the ground line)
     oy = 0.5
     if anchor == 'bottom':

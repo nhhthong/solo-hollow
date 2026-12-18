@@ -65,7 +65,7 @@ def build(src, out):
     report = {}
     for n in ['idle', 'attack', 'block', 'jump']:
         fr = frames(key_out(f'{src}/ant_knight_{n}.png'))
-        ref = np.array(Image.open(f'{out}/{n}.png'))[..., 3] > 40
+        ref = np.array(Image.open(f'{out}/{n}.webp'))[..., 3] > 40
         s, dx, dy = fit(fr, ref)
         sheet = Image.new('RGBA', (FW * N, FH))
         for i, (img, xs, ys, cx) in enumerate(fr):
@@ -77,7 +77,7 @@ def build(src, out):
             pad = Image.new('RGBA', (FW + 2 * w, FH + 2 * h))
             pad.alpha_composite(part, (round(s * (x0 - cx) + dx) + w, round(s * y0 + dy) + h))
             sheet.alpha_composite(pad.crop((w, h, w + FW, h + FH)), (i * FW, 0))
-        sheet.save(f'{out}/{n}.png', optimize=True)
+        sheet.save(f'{out}/{n}.webp', 'WEBP', quality=85, method=6, alpha_quality=85)
         report[n] = {'scale': round(s, 4), 'dx': round(dx, 1), 'dy': round(dy, 1)}
     print(json.dumps(report))
 
