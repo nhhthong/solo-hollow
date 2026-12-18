@@ -4,7 +4,7 @@
 # sprites/*.png (1493x640 green screens): idle_hover (6) and fly (4) replace/add body anims, the rest are FX.
 # The FX files are named one step off from what they show (fx_horsefly_hammer.png is the shockwave, ...);
 # FX below maps each sheet by what it shows.
-# Body: one scale per source sheet (set from the skull's area, so both sources match), each frame centred on its
+# Body: one scale per source sheet (set from the skull's area, so every anim has the same skull size), each frame centred on its
 # body (hammer left out), each anim's lowest point on the baseline. Frames go in a grid at most 4096 px wide.
 import sys, os, json, glob; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sheet_key import *
@@ -102,7 +102,8 @@ new = {n: cells(green_sheet(n), c) for n, c in (('idle_hover', 6), ('fly', 4))}
 old = full_rows()
 s_new = IDLE_H / np.median([bbox(f)[3] - bbox(f)[1] for f in new['idle_hover']])
 s_old = s_new * np.sqrt(skull(new['idle_hover']) / np.median([skull(f) for f in old.values()]))
-anims = {**{n: (f, s_new) for n, f in new.items()}, **{n: (f, s_old) for n, f in old.items()}}
+s_fly = s_new * np.sqrt(skull(new['idle_hover']) / skull(new['fly']))   # fly.png draws the fly bigger: match idle's skull
+anims = {'idle_hover': (new['idle_hover'], s_new), 'fly': (new['fly'], s_fly), **{n: (f, s_old) for n, f in old.items()}}
 placed, L, R, T = {}, 0, 0, 0                  # every frame scaled, relative to (body centre, anim baseline)
 for n, (frames, s) in anims.items():
     low = max(bbox(f)[3] for f in frames)
