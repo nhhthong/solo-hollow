@@ -1,5 +1,6 @@
-import { CONFIG, ANIMS, SHEETS, LAYERS, initialState, step, applyDamage, hpFraction, newCombat, resolveHit, attackBox, dotDamage, activeDots, activeFx, confuseInput, knightSlow } from './logic.js';
+import { CONFIG, ANIMS, SHEETS, LAYERS, GUARD, initialState, step, applyDamage, hpFraction, newCombat, resolveHit, guardStep, attackBox, dotDamage, activeDots, activeFx, confuseInput, knightSlow } from './logic.js';
 import { BossArena } from './boss/view.js';
+import { BOSS_ART, artPath } from './boss/art.js';
 import { newHpBar, hpBarStep, hpBarHit, hpBarShake, hpBarLook } from './hpbar.js';
 
 const W = CONFIG.width, H = CONFIG.height, WW = CONFIG.worldWidth, G = CONFIG.groundY;
@@ -38,7 +39,7 @@ function barPath(ctx, x, y, w, h) {
   ctx.closePath();
 }
 
-export const HUD = Object.freeze({ x: 26, y: 22, w: 470, h: 104, barX: 104, barY: 30, barW: 340, barH: 30 });
+export const HUD = Object.freeze({ x: 26, y: 22, w: 470, h: 104, barX: 104, barY: 34, barW: 340, barH: 20 });
 
 export class MainScene extends Phaser.Scene {
   constructor(saved = {}, touch = {}, opts = {}) {
@@ -53,6 +54,16 @@ export class MainScene extends Phaser.Scene {
       this.load.spritesheet(n, `assets/${n}.png`, { frameWidth: CONFIG.frame.width, frameHeight: CONFIG.frame.height });
     }
     for (const l of LAYERS) this.load.image(l.key, l.file);
+    // Boss art (README §2.2): manifest first, then its sheets; bosses without art stay greybox.
+    for (const id of BOSS_ART) {
+      const key = `boss.${id}.manifest`;
+      this.load.once(`filecomplete-json-${key}`, (k, type, m) => {
+        for (const sheet of Object.keys(m.sheets)) {
+          this.load.spritesheet(`boss.${id}.${sheet}`, artPath(id, `${sheet}.webp`), { frameWidth: m.frameWidth, frameHeight: m.frameHeight });
+        }
+      });
+      this.load.json(key, artPath(id, 'manifest.json'));
+    }
   }
 
   create() {
@@ -83,6 +94,8 @@ export class MainScene extends Phaser.Scene {
     this.physics.add.collider(p, ground);
 
     this.shadow = this.add.ellipse(p.x, G, 90, 14, 0x000000, 0.4).setDepth(D.player - 0.1);
+    this.guardG = this.add.graphics().setDepth(D.player + 0.2);
+    this.guardAlpha = 0;
 
     const cam = this.cameras.main;
     cam.setBounds(0, 0, WW, H);
@@ -267,7 +280,7 @@ export class MainScene extends Phaser.Scene {
       stops.forEach(([at, col]) => g2.addColorStop(at, col));
       f.fillStyle = g2; f.fillRect(0, 0, barW, barH);
       f.strokeStyle = rune; f.lineWidth = 1.6; f.lineCap = 'round';
-      for (let i = 0, x = 12; x < barW - 12; i++, x += 19) drawRune(f, i * 3 + 1, x, 6, 10, barH - 12);
+      for (let i = 0, x = 12; x < barW - 12; i++, x += 17) drawRune(f, i * 3 + 1, x, 4, 7, barH - 8);
       g2 = f.createLinearGradient(0, 0, 0, barH / 2);
       g2.addColorStop(0, 'rgba(255,255,255,0.5)'); g2.addColorStop(1, 'rgba(255,255,255,0)');
       f.fillStyle = g2; f.fillRect(0, 0, barW, barH / 2);
@@ -315,7 +328,7 @@ export class MainScene extends Phaser.Scene {
     this.hudEdge = this.add.image(barX, barY - 5, 'hudEdge').setOrigin(0.5, 0).setBlendMode('ADD');
     this.hudRune = this.add.image(54, 52, 'hudRune').setBlendMode('ADD');
     this.hudText = this.add.text(barX + barW - 22, barY + barH / 2, '', {
-      fontFamily: 'Georgia, "Times New Roman", serif', fontSize: '17px', fontStyle: 'bold',
+      fontFamily: 'Georgia, "Times New Roman", serif', fontSize: '14px', fontStyle: 'bold',
       color: '#fff4ea', stroke: '#4a1c14', strokeThickness: 4,
     }).setOrigin(1, 0.5);
     hud.add([this.hudGlow, this.add.image(0, 0, 'hudFrame').setOrigin(0), this.hudTrail, this.hudHeal, this.hudFill, this.hudLow,
@@ -385,6 +398,12 @@ export class MainScene extends Phaser.Scene {
       this.bar = hpBarHit(this.bar, r.dmg, this.hudT, r.blocked);
       this.drawHp();
     }
+    if (r.guardBreak) { // guard broken: red flash, harder shake
+      p.setTintFill(0xff4040);
+      this.time.delayedCall(140, () => p.clearTint());
+      this.cameras.main.shake(220, 0.008);
+      this.events.emit('guardBreak');
+    }
     if (this.hp <= 0) this.events.emit('playerDead');
     return r;
   }
@@ -402,6 +421,7 @@ export class MainScene extends Phaser.Scene {
     this.hp = this.hpShown = CONFIG.maxHp;
     this.bar = newHpBar(this.hp);
     this.combat = newCombat();
+    this.guardAlpha = 0;
     this.state = initialState();
     p.body.reset(x, p.y);
     p.setAngle(0).setAlpha(1).clearTint().setFlipX(false);
@@ -451,15 +471,19 @@ export class MainScene extends Phaser.Scene {
     const gt = this.gt += ms;
     const hurt = this.boss.holding ? { vx: 0, vy: null } : gt < c.hurtUntil ? c.hurt : null;
     const fx = activeFx(this.combat, gt);
+    this.combat = guardStep(this.combat, gt, ms); // shield stamina refills
     const next = step(prev, confuseInput(this.readInput(), fx.includes('confuse')), {
       onGround: p.body.blocked.down,
       vy: p.body.velocity.y,
       animDone: this.animDone,
       hurt,
+      grabbed: this.boss.holding,
+      stunned: gt < this.combat.stunUntil,
+      guardBroken: this.combat.guardBroken,
       dead: this.hp <= 0,
       slow: knightSlow(this.boss.fight?.slow, fx), // mud (horsefly S7), numb (wasp S7)
     });
-    if (hurt && hurt.vy !== null) c.hurt = { ...hurt, vy: null }; // launch once, then gravity
+    if (hurt && hurt.vy !== null) this.combat.hurt = { ...hurt, vy: null }; // launch once, then gravity
     p.setVelocityX(next.vx);
     if (next.vy !== null) p.setVelocityY(next.vy);
     p.setFlipX(next.facing < 0);
@@ -475,7 +499,6 @@ export class MainScene extends Phaser.Scene {
       this.swingPrevMs = -1;
     }
     this.state = next;
-    p.setAngle(next.mode === 'dead' ? -90 * next.facing : 0);
     p.setAlpha(gt < c.iUntil && next.mode !== 'dead' ? (Math.floor(gt / 80) % 2 ? 0.35 : 1) : 1);
 
     this.boss.update(ms);
@@ -486,7 +509,34 @@ export class MainScene extends Phaser.Scene {
       if (this.hp <= 0) this.events.emit('playerDead');
     }
     this.shadow.setPosition(p.x, p.body.bottom).setAlpha(p.body.blocked.down ? 0.4 : 0);
+    this.drawGuard(ms);
     this.endFrame(gt);
+  }
+
+  /**
+   * Guard bar: thin, tapered at both ends, over the knight's head, shrinking to its centre as the guard drains.
+   * White while the shield still holds; red while broken (refilling, no blocking). Fades out once full.
+   */
+  drawGuard(ms) {
+    const g = this.guardG, c = this.combat, p = this.player;
+    const frac = Math.max(0, Math.min(1, c.guard / GUARD.max));
+    const blocking = this.state.mode === 'blockIn' || this.state.mode === 'blockHold';
+    const show = c.guardBroken || frac < 1 || blocking;
+    this.guardAlpha = Math.max(0, Math.min(1, this.guardAlpha + (show ? 1 : -1) * ms / (show ? 120 : 450)));
+    g.clear();
+    if (this.guardAlpha <= 0 || this.hp <= 0) return;
+    const cx = p.body.center.x, cy = p.body.top - 22, full = 120, a = this.guardAlpha;
+    const shape = (w, h, color, alpha) => {
+      if (w < 1) return;
+      const t = Math.min(w / 2, 18), x0 = cx - w / 2, x1 = cx + w / 2;
+      g.fillStyle(color, alpha).fillPoints([{ x: x0, y: cy }, { x: x0 + t, y: cy - h / 2 }, { x: x1 - t, y: cy - h / 2 },
+        { x: x1, y: cy }, { x: x1 - t, y: cy + h / 2 }, { x: x0 + t, y: cy + h / 2 }], true);
+    };
+    shape(full + 4, 7, 0x0b0710, 0.45 * a); // track
+    const color = c.guardBroken ? 0xe8283c : 0xf6f2ea;
+    const hitK = Math.max(0, 1 - (this.gt - c.guardAt) / 160); // a blocked hit flashes the bar
+    shape(full * frac + 6, 9, color, (0.18 + 0.3 * hitK) * a); // soft glow
+    shape(full * frac, 5, color, a);
   }
 
   /** Remember this frame's swing time; call after everything that read spear() this frame. */
@@ -511,6 +561,7 @@ export class MainScene extends Phaser.Scene {
       cameraX: cam.scrollX,
       bounds: { min: this.physics.world.bounds.left, max: this.physics.world.bounds.right },
       hp: this.hp, hpShown: this.hpShown, hpFillW: this.hpFillW,
+      guard: this.combat.guard, guardBroken: this.combat.guardBroken, stunned: this.gt < this.combat.stunUntil,
       iframes: this.gt < this.combat.iUntil, dots: activeDots(this.combat, this.gt), fx: activeFx(this.combat, this.gt), hurt: this.state.mode === 'hurt', alpha: p.alpha,
       swingId: this.swingId, spear: this.spear(), god: !!this.god, boss: this.boss.snapshot(),
       hud: { x: this.hud.x, y: this.hud.y, depth: this.hud.depth, scroll: this.hud.scrollFactorX },

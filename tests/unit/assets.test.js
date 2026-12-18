@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
-import { CONFIG, SHEETS, LAYERS } from '../../src/logic.js';
+import { CONFIG, SHEETS, SHEET_FRAMES, LAYERS } from '../../src/logic.js';
 
 const { width: FW, height: FH, baseline } = CONFIG.frame;
 const load = n => PNG.sync.read(readFileSync(new URL(`../../assets/${n}.png`, import.meta.url)));
@@ -24,8 +24,8 @@ const ref = measure(sheets.idle, 0);
 
 describe.each(SHEETS)('sheet %s', n => {
   const png = sheets[n];
-  it('has 6 frames of the configured size with transparency', () => {
-    expect(png.width).toBe(FW * 6);
+  it('has its frames of the configured size with transparency', () => {
+    expect(png.width).toBe(FW * SHEET_FRAMES[n]);
     expect(png.height).toBe(FH);
     expect(png.data[3]).toBe(0); // top-left pixel is transparent (green screen removed)
   });
@@ -43,8 +43,9 @@ describe.each(SHEETS)('sheet %s', n => {
     expect(ratio).toBeGreaterThan(0.92);
     expect(ratio).toBeLessThan(1.08);
   });
-  it('puts the feet on the shared baseline (frame 0)', () => {
-    expect(Math.abs(measure(png, 0).bottomDark - baseline)).toBeLessThanOrEqual(6);
+  it('puts the feet on the shared baseline (lowest point over the frames)', () => {
+    const low = Math.max(...Array.from({ length: SHEET_FRAMES[n] }, (_, i) => measure(png, i).bottomDark));
+    expect(Math.abs(low - baseline)).toBeLessThanOrEqual(6);
   });
 });
 

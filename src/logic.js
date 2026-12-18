@@ -7,31 +7,36 @@ export const CONFIG = Object.freeze({
   playMaxX: 1800,
   groundY: 595,         // walking line on the foreground floor art
   gravity: 2400,
-  runSpeed: 340,
+  runSpeed: 420,
   attackMoveSpeed: 90,
   jumpVelocity: -1200,
   scale: 0.8,
-  frame: { width: 200, height: 300, baseline: 280 },
-  body: { width: 90, height: 210, offsetX: 55, offsetY: 70 },
+  frame: { width: 260, height: 300, baseline: 280 },
+  body: { width: 90, height: 210, offsetX: 85, offsetY: 70 },
   maxHp: 100,
-  blockDamageFactor: 0.2, // a raised shield lets 20% of a hit through
+  blockDamageFactor: 0.3, // a raised shield stops 70% of a hit (and drains the guard, see GUARD)
 });
 
 // Animation definitions: sheet key, frame range, rate, repeat.
 export const ANIMS = Object.freeze({
   idle: { sheet: 'idle', start: 0, end: 5, rate: 7, repeat: -1 },
-  run: { sheet: 'idle', start: 0, end: 5, rate: 14, repeat: -1 },
+  run: { sheet: 'run', start: 0, end: 5, rate: 15, repeat: -1 },
   jump: { sheet: 'jump', start: 1, end: 3, rate: 12, repeat: 0 },
   fall: { sheet: 'jump', start: 4, end: 4, rate: 1, repeat: 0 },
   attack: { sheet: 'attack', start: 0, end: 5, rate: 16, repeat: 0 },
   blockIn: { sheet: 'block', start: 0, end: 3, rate: 18, repeat: 0 },
   blockHold: { sheet: 'block', start: 4, end: 4, rate: 1, repeat: 0 },
   blockOut: { sheet: 'block', start: 5, end: 5, rate: 12, repeat: 0 },
-  hurt: { sheet: 'jump', start: 4, end: 4, rate: 1, repeat: 0 },
-  dead: { sheet: 'jump', start: 4, end: 4, rate: 1, repeat: 0 },
+  land: { sheet: 'land', start: 0, end: 2, rate: 16, repeat: 0 },
+  hurt: { sheet: 'hurt', start: 0, end: 2, rate: 14, repeat: 0 },
+  stunned: { sheet: 'stunned', start: 0, end: 3, rate: 8, repeat: -1 },
+  grabbed: { sheet: 'grabbed', start: 0, end: 2, rate: 8, repeat: -1 },
+  dead: { sheet: 'death', start: 0, end: 7, rate: 10, repeat: 0 },
 });
 
-export const SHEETS = ['idle', 'attack', 'block', 'jump'];
+// Knight sheets (assets/<name>.png) and their frame counts; all frames are CONFIG.frame sized.
+export const SHEET_FRAMES = Object.freeze({ idle: 6, attack: 6, block: 6, jump: 6, run: 6, land: 3, hurt: 3, stunned: 4, grabbed: 3, death: 8 });
+export const SHEETS = Object.keys(SHEET_FRAMES);
 
 // The arena is a flat floor: no floating ledges.
 export const PLATFORMS = Object.freeze([]);
@@ -70,20 +75,23 @@ const BLOCK_MODES = new Set(['blockIn', 'blockHold']);
 export function step(prev, input, env) {
   const r = baseStep(prev, input, env);
   const slow = env.slow; // mud (horsefly S7): { speed, jump } multipliers
-  if (!slow || r.mode === 'hurt' || r.mode === 'dead') return r;
+  if (!slow || ['hurt', 'dead', 'grabbed', 'stunned'].includes(r.mode)) return r;
   return { ...r, vx: r.vx * slow.speed, vy: r.vy === CONFIG.jumpVelocity ? r.vy * slow.jump : r.vy };
 }
 
 function baseStep(prev, input, env) {
   if (env.dead) return { mode: 'dead', facing: prev.facing, vx: 0, vy: null };
   // Bị khống chế (D-5): input is ignored, the hit decides the velocity.
+  if (env.grabbed) return { mode: 'grabbed', facing: prev.facing, vx: 0, vy: null };
   if (env.hurt) return { mode: 'hurt', facing: prev.facing, vx: env.hurt.vx, vy: env.hurt.vy ?? null };
+  // Guard break: dazed a moment after the knockback, input ignored.
+  if (env.stunned) return { mode: 'stunned', facing: prev.facing, vx: 0, vy: null };
   const dir = input.left && !input.right ? -1 : input.right && !input.left ? 1 : 0;
   const { onGround, animDone } = env;
   let facing = prev.facing;
 
-  // Blocking: only on the ground; the shield pose is held while the key is down.
-  if (input.block && onGround && prev.mode !== 'attack') {
+  // Blocking: only on the ground; the shield pose is held while the key is down. A broken guard can't block.
+  if (input.block && onGround && prev.mode !== 'attack' && !env.guardBroken) {
     const mode = prev.mode === 'blockIn' ? (animDone ? 'blockHold' : 'blockIn')
       : prev.mode === 'blockHold' ? 'blockHold' : 'blockIn';
     return { mode, facing, vx: 0, vy: null };
@@ -106,6 +114,8 @@ function baseStep(prev, input, env) {
   const vx = dir * CONFIG.runSpeed;
   if (input.jump && onGround) return { mode: 'jump', facing, vx, vy: CONFIG.jumpVelocity };
   if (!onGround) return { mode: env.vy > 0 ? 'fall' : 'jump', facing, vx, vy: null };
+  // Landing pose after a fall; any move cancels it.
+  if (!dir && (prev.mode === 'fall' || (prev.mode === 'land' && !animDone))) return { mode: 'land', facing, vx: 0, vy: null };
   return { mode: dir ? 'run' : 'idle', facing, vx, vy: null };
 }
 
@@ -159,8 +169,32 @@ export function attackBox(x, bottom, facing, swingMs, prevMs = swingMs) {
   return { left, right: left + w, top: bottom - top, bottom: bottom - top + h };
 }
 
+/**
+ * Guard (stamina of the shield, D-38). Each blocked hit drains cost(dmg); at 0 the guard breaks:
+ * the knight is knocked away, dazed (stunned) and can't block until the guard has refilled.
+ */
+export const GUARD = Object.freeze({
+  max: 100,
+  cost: dmg => 20 + 2 * dmg,   // horn charge (20 dmg) = 60: two in a row break it; a 10 dmg hit = 40
+  regenPerSec: 40,              // after regenDelayMs without a blocked hit
+  regenDelayMs: 900,
+  brokenRegenPerSec: 60,        // red bar refills in ~1.7 s, then blocking is back
+  knock: { dist: 260, vy: -700, ms: 450 },
+  stunMs: 600,                  // dazed after the knockback
+});
+
 /** Fresh combat state of the knight. */
-export const newCombat = () => ({ hp: CONFIG.maxHp, iUntil: 0, hurtUntil: 0, hurt: null, god: false, dots: {}, fx: {} });
+export const newCombat = () => ({ hp: CONFIG.maxHp, iUntil: 0, hurtUntil: 0, hurt: null, god: false, dots: {}, fx: {},
+  guard: GUARD.max, guardAt: -1e9, guardBroken: false, stunUntil: 0 });
+
+/** Refill the guard over dtMs (broken: faster, and blocking comes back once full). */
+export function guardStep(pc, now, dtMs) {
+  const g = pc.guard ?? GUARD.max;
+  if (g >= GUARD.max && !pc.guardBroken) return pc;
+  const rate = pc.guardBroken ? GUARD.brokenRegenPerSec : now - pc.guardAt >= GUARD.regenDelayMs ? GUARD.regenPerSec : 0;
+  const guard = Math.min(GUARD.max, g + (rate * dtMs) / 1000);
+  return { ...pc, guard, guardBroken: pc.guardBroken && guard < GUARD.max };
+}
 
 /** Damage over time (D-7, D-22): bleed (horsefly) and poison (frog); a new one refreshes its kind, never stacks. */
 export const DOTS = Object.freeze({ bleed: { dps: 2, ms: 4000 }, poison: { dps: 3, ms: 4000 } });
@@ -201,24 +235,37 @@ export function knightSlow(mud, fx) {
 /**
  * Apply one boss hit to the knight. pc: newCombat() + { x, facing, mode }.
  * hit: { dmg, sourceX, unblockable, knock: { dist, vy, ms }, ignoreIframes, noIframes }
- * A shield (blockHold) only stops blockable hits coming from the side the knight faces.
- * Returns { pc, applied, blocked, dmg }.
+ * A shield (blockHold) only stops blockable hits coming from the side the knight faces,
+ * and each one drains the guard; the hit that empties it breaks the guard (guardBreak).
+ * Returns { pc, applied, blocked, guardBreak, dmg }.
  */
 export function resolveHit(pc, hit, now) {
-  if (pc.hp <= 0 || (!hit.ignoreIframes && now < pc.iUntil)) return { pc, applied: false, blocked: false, dmg: 0 };
+  if (pc.hp <= 0 || (!hit.ignoreIframes && now < pc.iUntil)) return { pc, applied: false, blocked: false, guardBreak: false, dmg: 0 };
   const side = Math.sign(hit.sourceX - pc.x);
-  const blocked = pc.mode === 'blockHold' && !hit.unblockable && (side === 0 || side === pc.facing);
+  const blocked = pc.mode === 'blockHold' && !pc.guardBroken && !hit.unblockable && (side === 0 || side === pc.facing);
   const dmg = pc.god ? 0 : (blocked ? hit.dmg * CONFIG.blockDamageFactor : hit.dmg);
   let next = { ...pc, hp: applyDamage(pc.hp, dmg, 'hit') };
   if (hit.status && !blocked) next = applyStatus(next, hit.status, now);
   if (blocked && hit.clears && next.fx?.[hit.clears]) next = { ...next, fx: { ...next.fx, [hit.clears]: 0 } }; // wasp: block a needle to lose the mark
   if (!hit.noIframes) next.iUntil = now + COMBAT.iframesMs;
-  if (hit.knock) {
+  let guardBreak = false;
+  if (blocked) {
+    const guard = (pc.guard ?? GUARD.max) - GUARD.cost(hit.dmg ?? 0);
+    guardBreak = guard <= 0;
+    next = { ...next, guard: Math.max(0, guard), guardAt: now, guardBroken: guardBreak };
+  }
+  const dir = Math.sign(pc.x - hit.sourceX) || -pc.facing;
+  if (guardBreak) { // knocked away (at least GUARD.knock), then dazed
+    const k = GUARD.knock, dist = Math.max(k.dist, hit.knock?.dist ?? 0);
+    next.hurt = { vx: dir * dist / (k.ms / 1000), vy: k.vy };
+    next.hurtUntil = now + k.ms;
+    next.stunUntil = next.hurtUntil + GUARD.stunMs;
+    next.iUntil = Math.max(next.iUntil ?? 0, next.stunUntil); // a dash that broke the guard can't also hit the dazed knight
+  } else if (hit.knock) {
     const k = blocked ? 0.5 : 1;
     const ms = hit.knock.ms * k;
-    const dir = Math.sign(pc.x - hit.sourceX) || -pc.facing;
     next.hurt = { vx: dir * (hit.knock.dist * k) / (ms / 1000), vy: blocked ? null : (hit.knock.vy ?? null) };
     next.hurtUntil = now + ms;
   }
-  return { pc: next, applied: true, blocked, dmg };
+  return { pc: next, applied: true, blocked, guardBreak, dmg };
 }

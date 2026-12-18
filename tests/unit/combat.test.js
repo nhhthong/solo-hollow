@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { COMBAT, CONFIG, attackBox, resolveHit, newCombat, step, initialState, overlaps, applyStatus, dotDamage, DOTS } from '../../src/logic.js';
+import { COMBAT, CONFIG, GUARD, attackBox, resolveHit, guardStep, newCombat, step, initialState, overlaps, applyStatus, dotDamage, DOTS } from '../../src/logic.js';
 
 const ground = { onGround: true, vy: 0, animDone: false };
 const pcAt = (over = {}) => ({ ...newCombat(), x: 500, facing: 1, mode: 'idle', ...over });
@@ -53,9 +53,9 @@ describe('taking hits', () => {
     expect(b.pc.hp).toBe(80);
     expect(resolveHit(a.pc, { dmg: 12, sourceX: 600 }, 1900).applied).toBe(true);
   });
-  it('blocking from the front takes 20%; from behind or unblockable takes all', () => {
+  it('blocking from the front stops 70%; from behind or unblockable takes all', () => {
     const blocking = pcAt({ mode: 'blockHold', facing: 1 });
-    expect(resolveHit(blocking, { dmg: 20, sourceX: 600 }, 0).pc.hp).toBe(96);
+    expect(resolveHit(blocking, { dmg: 20, sourceX: 600 }, 0).pc.hp).toBe(94);
     expect(resolveHit(blocking, { dmg: 20, sourceX: 600 }, 0).blocked).toBe(true);
     expect(resolveHit(blocking, { dmg: 20, sourceX: 400 }, 0).pc.hp).toBe(80);
     expect(resolveHit(blocking, { dmg: 20, sourceX: 600, unblockable: true }, 0).pc.hp).toBe(80);
@@ -141,5 +141,52 @@ describe('bleeding (D-7) and mud slow', () => {
     expect(apex).toBeGreaterThanOrEqual(150);
     expect(apex).toBeGreaterThan(80);
     expect(step(initialState(), { jump: true }, { ...ground, hurt: { vx: 0, vy: -500 }, slow }).vy).toBe(-500);
+  });
+});
+
+describe('guard (shield stamina, D-38)', () => {
+  const block = (over = {}) => pcAt({ mode: 'blockHold', facing: 1, ...over });
+  const horn = { dmg: 20, sourceX: 600, knock: { dist: 220, ms: 300 }, ignoreIframes: true };
+  it('a blocked hit drains the guard by 20 + 2×dmg', () => {
+    const r = resolveHit(block(), horn, 1000);
+    expect(r.pc.guard).toBe(GUARD.max - 60);
+    expect(r.pc.guardAt).toBe(1000);
+    expect(r.guardBreak).toBe(false);
+  });
+  it('unblocked hits leave the guard alone', () => {
+    expect(resolveHit(pcAt(), horn, 0).pc.guard).toBe(GUARD.max);
+    expect(resolveHit(block(), { ...horn, unblockable: true }, 0).pc.guard).toBe(GUARD.max);
+  });
+  it('two horn charges in a row break it: 70% still stopped, knocked away, launched, then dazed', () => {
+    const one = resolveHit(block(), horn, 0).pc;
+    const r = resolveHit({ ...one, mode: 'blockHold' }, horn, 500);
+    expect(r).toMatchObject({ blocked: true, guardBreak: true, dmg: 20 * CONFIG.blockDamageFactor });
+    expect(r.pc).toMatchObject({ guard: 0, guardBroken: true, hurtUntil: 500 + GUARD.knock.ms, stunUntil: 500 + GUARD.knock.ms + GUARD.stunMs });
+    expect(r.pc.hurt.vx).toBeLessThan(0);                  // away from the boss on the right
+    expect(Math.abs(r.pc.hurt.vx) * GUARD.knock.ms / 1000).toBeCloseTo(GUARD.knock.dist, 5);
+    expect(r.pc.hurt.vy).toBe(GUARD.knock.vy);
+    expect(r.pc.iUntil).toBe(r.pc.stunUntil);              // the same dash can't hit the dazed knight again
+  });
+  it('a broken guard can neither block nor be raised until it has refilled', () => {
+    const broken = block({ guard: 0, guardBroken: true });
+    expect(resolveHit(broken, horn, 0)).toMatchObject({ blocked: false, dmg: 20 });
+    expect(step(initialState(), { block: true }, { ...ground, guardBroken: true }).mode).toBe('idle');
+    expect(step(initialState(), { block: true }, ground).mode).toBe('blockIn');
+  });
+  it('refills after a pause; a broken guard refills faster and blocking comes back when full', () => {
+    const drained = { ...newCombat(), guard: 40, guardAt: 1000 };
+    expect(guardStep(drained, 1500, 100).guard).toBe(40);                  // still within the pause
+    expect(guardStep(drained, 2000, 1000).guard).toBeCloseTo(40 + GUARD.regenPerSec);
+    let pc = { ...newCombat(), guard: 0, guardBroken: true, guardAt: 0 };
+    let t = 0;
+    while (pc.guardBroken && t < 5000) { t += 50; pc = guardStep(pc, t, 50); }
+    expect(pc.guard).toBe(GUARD.max);
+    expect(t).toBeCloseTo((GUARD.max / GUARD.brokenRegenPerSec) * 1000, -2);
+  });
+  it('dazed after a guard break: no control, no movement', () => {
+    expect(step(initialState(), { right: true, block: true, attack: true }, { ...ground, stunned: true })).toMatchObject({ mode: 'stunned', vx: 0 });
+  });
+  it('held in a pincer grab: the grabbed pose wins over the hurt lock', () => {
+    expect(step(initialState(), { right: true }, { ...ground, grabbed: true, hurt: { vx: 0, vy: null } })).toMatchObject({ mode: 'grabbed', vx: 0 });
   });
 });

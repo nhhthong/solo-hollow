@@ -5,7 +5,7 @@ Usage: python3 tools/knight_sheets.py SRC_DIR [OUT_DIR=assets]
 SRC_DIR holds ant_knight_{idle,attack,block,jump}.png: 6 frames side by side
 on a green key. Each sheet is keyed to alpha, each frame is cut by connected
 parts (a spear tip may cross into the next cell), then scaled and placed into
-200x300 frames so it lines up with the current sheet in OUT_DIR (same height,
+260x300 frames so it lines up with the current sheet in OUT_DIR (same height,
 feet on the same baseline). Needs Pillow, numpy and scipy.
 """
 import json, sys
@@ -14,7 +14,7 @@ from PIL import Image
 from scipy import ndimage as nd
 
 KEY = np.array([16, 240, 14], float)
-FW, FH, N = 200, 300, 6
+FW, FH, N = 260, 300, 6
 
 
 def key_out(path):

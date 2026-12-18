@@ -309,7 +309,7 @@ function hurtPlayer(f) {
     const landed = hitPlayer(f, hit);
     if (landed) {
       if (e.tickMs) e.lastTick = f.t;
-      if (e.ignoreIframes) e.harmless = true; // lands once (no i-frames to stop a second hit)
+      if (e.ignoreIframes || (e.noIframes && !e.grab && !e.tickMs)) e.harmless = true; // lands once (no i-frames to stop a second hit; D-38: else a guard would drain every frame)
       if (f.run && e.attached) f.run.hit = true;
       if (e.grab) STEPS.grabStart.grab(f, e);
       if (e.onHit) STEPS[e.onHit]?.hit?.(f, e);
