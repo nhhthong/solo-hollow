@@ -1,5 +1,6 @@
 import { CONFIG, ANIMS, SHEETS, LAYERS, initialState, step, applyDamage, hpFraction, newCombat, resolveHit, attackBox, dotDamage, activeDots, activeFx, confuseInput, knightSlow } from './logic.js';
 import { BossArena } from './boss/view.js';
+import { newHpBar, hpBarStep, hpBarHit, hpBarShake, hpBarLook } from './hpbar.js';
 
 const W = CONFIG.width, H = CONFIG.height, WW = CONFIG.worldWidth, G = CONFIG.groundY;
 const D = { fogFar: 1, fogNear: 4.5, player: 5, embers: 7, bokeh: 19, frame: 20, glow: 21, vignette: 22, hud: 30 };
@@ -95,7 +96,9 @@ export class MainScene extends Phaser.Scene {
     p.play('idle');
 
     this.hp = this.saved.hp ?? CONFIG.maxHp;
-    this.hpShown = this.hp;      // trailing "recent damage" bar
+    this.hpShown = this.hp;      // the ghost of the chip bar (recent damage)
+    this.hudT = 0;               // HUD clock: real ms, so the bar animates at the same speed whatever the dev timescale
+    this.bar = newHpBar(this.hp);
     this.gt = 0;                 // game clock: sum of the (smoothed) frame deltas, the clock physics and anims run on
     this.combat = newCombat();   // i-frames and the "bị khống chế" lock; hp lives in this.hp
     this.swingId = 0;
@@ -252,42 +255,97 @@ export class MainScene extends Phaser.Scene {
     rt.context.shadowColor = '#ff7f50'; rt.context.shadowBlur = 8;
     drawRune(rt.context, 3, 10, 8, 28, 32); rt.refresh();
 
-    // Coral fill with an etched rune pattern and a glossy top.
-    const ft = this.textures.createCanvas('hudFill', barW, barH);
-    const f = ft.context;
-    barPath(f, 0, 0, barW, barH); f.save(); f.clip();
-    grd = f.createLinearGradient(0, 0, 0, barH);
-    grd.addColorStop(0, '#ffb399'); grd.addColorStop(0.45, '#ff7f50'); grd.addColorStop(1, '#c8492e');
-    f.fillStyle = grd; f.fillRect(0, 0, barW, barH);
-    f.strokeStyle = 'rgba(110,30,20,0.35)'; f.lineWidth = 1.6; f.lineCap = 'round';
-    for (let i = 0, x = 12; x < barW - 12; i++, x += 19) drawRune(f, i * 3 + 1, x, 6, 10, barH - 12);
-    grd = f.createLinearGradient(0, 0, 0, barH / 2);
-    grd.addColorStop(0, 'rgba(255,255,255,0.45)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
-    f.fillStyle = grd; f.fillRect(0, 0, barW, barH / 2);
-    f.restore(); ft.refresh();
-
-    const tt = this.textures.createCanvas('hudTrail', barW, barH);
-    barPath(tt.context, 0, 0, barW, barH); tt.context.fillStyle = '#ffe4cf'; tt.context.fill(); tt.refresh();
+    // Fills: coral (healthy) and crimson (low HP, cross-faded in), etched runes, glossy top, dark bottom edge.
+    const fill = (key, stops, rune) => {
+      const ft = this.textures.createCanvas(key, barW, barH), f = ft.context;
+      barPath(f, 0, 0, barW, barH); f.save(); f.clip();
+      let g2 = f.createLinearGradient(0, 0, 0, barH);
+      stops.forEach(([at, col]) => g2.addColorStop(at, col));
+      f.fillStyle = g2; f.fillRect(0, 0, barW, barH);
+      f.strokeStyle = rune; f.lineWidth = 1.6; f.lineCap = 'round';
+      for (let i = 0, x = 12; x < barW - 12; i++, x += 19) drawRune(f, i * 3 + 1, x, 6, 10, barH - 12);
+      g2 = f.createLinearGradient(0, 0, 0, barH / 2);
+      g2.addColorStop(0, 'rgba(255,255,255,0.5)'); g2.addColorStop(1, 'rgba(255,255,255,0)');
+      f.fillStyle = g2; f.fillRect(0, 0, barW, barH / 2);
+      f.fillStyle = 'rgba(40,6,4,0.35)'; f.fillRect(0, barH - 4, barW, 4);
+      f.restore(); ft.refresh();
+    };
+    fill('hudFill', [[0, '#ffb399'], [0.45, '#ff7f50'], [1, '#c8492e']], 'rgba(110,30,20,0.35)');
+    fill('hudLow', [[0, '#ff7a6e'], [0.45, '#d8202e'], [1, '#7a0c18']], 'rgba(60,0,8,0.45)');
+    const solid = (key, color) => {
+      const t = this.textures.createCanvas(key, barW, barH);
+      barPath(t.context, 0, 0, barW, barH); t.context.fillStyle = color; t.context.fill(); t.refresh();
+    };
+    solid('hudTrail', '#ffffff'); // the ghost: tinted white on the hit, then grey while it waits and drains
+    solid('hudHeal', '#ffe9a6');  // heal preview: where the fill is climbing to
+    // Notches every 10% over the fill, so a hit reads as "lost a tenth".
+    const tk = this.textures.createCanvas('hudTicks', barW, barH);
+    for (let i = 1; i < 10; i++) {
+      const x = Math.round((barW * i) / 10) + 0.5;
+      tk.context.fillStyle = 'rgba(30,8,10,0.45)'; tk.context.fillRect(x - 1, 3, 2, barH - 6);
+      tk.context.fillStyle = 'rgba(255,230,210,0.18)'; tk.context.fillRect(x + 1, 3, 1, barH - 6);
+    }
+    tk.refresh();
+    // Sheen that sweeps along the fill, and a bright leading edge.
+    const sh = this.textures.createCanvas('hudSheen', 64, barH), sc2 = sh.context;
+    grd = sc2.createLinearGradient(0, 0, 64, 0);
+    grd.addColorStop(0, 'rgba(255,255,255,0)'); grd.addColorStop(0.5, 'rgba(255,255,255,0.55)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+    sc2.fillStyle = grd; sc2.fillRect(0, 2, 64, barH - 4); sh.refresh();
+    const ed = this.textures.createCanvas('hudEdge', 14, barH + 10), ec = ed.context;
+    grd = ec.createLinearGradient(0, 0, 14, 0);
+    grd.addColorStop(0, 'rgba(255,220,190,0)'); grd.addColorStop(0.5, 'rgba(255,245,230,1)'); grd.addColorStop(1, 'rgba(255,220,190,0)');
+    ec.fillStyle = grd; ec.fillRect(0, 0, 14, barH + 10); ed.refresh();
+    // Red glow around the frame at low HP.
+    const gw = this.textures.createCanvas('hudGlow', barW + 60, barH + 60), gc = gw.context;
+    gc.shadowColor = '#ff2a2a'; gc.shadowBlur = 18; gc.lineWidth = 6; gc.strokeStyle = 'rgba(255,60,50,0.9)';
+    barPath(gc, 20, 22, barW + 20, barH + 16); gc.stroke(); gc.stroke(); gw.refresh();
 
     const hud = this.hud = this.add.container(HUD.x, HUD.y).setScrollFactor(0).setDepth(D.hud);
-    this.hudTrail = this.add.image(barX, barY, 'hudTrail').setOrigin(0).setAlpha(0.85);
+    this.hudGlow = this.add.image(barX - 30, barY - 30, 'hudGlow').setOrigin(0).setAlpha(0).setBlendMode('ADD');
+    this.hudTrail = this.add.image(barX, barY, 'hudTrail').setOrigin(0);
+    this.hudHeal = this.add.image(barX, barY, 'hudHeal').setOrigin(0).setAlpha(0.85);
     this.hudFill = this.add.image(barX, barY, 'hudFill').setOrigin(0);
+    this.hudLow = this.add.image(barX, barY, 'hudLow').setOrigin(0).setAlpha(0);
+    this.hudSheen = this.add.image(barX, barY, 'hudSheen').setOrigin(0).setBlendMode('ADD').setAlpha(0.5);
+    this.hudTicks = this.add.image(barX, barY, 'hudTicks').setOrigin(0);
+    this.hudEdge = this.add.image(barX, barY - 5, 'hudEdge').setOrigin(0.5, 0).setBlendMode('ADD');
     this.hudRune = this.add.image(54, 52, 'hudRune').setBlendMode('ADD');
     this.hudText = this.add.text(barX + barW - 22, barY + barH / 2, '', {
       fontFamily: 'Georgia, "Times New Roman", serif', fontSize: '17px', fontStyle: 'bold',
       color: '#fff4ea', stroke: '#4a1c14', strokeThickness: 4,
     }).setOrigin(1, 0.5);
-    hud.add([this.add.image(0, 0, 'hudFrame').setOrigin(0), this.hudTrail, this.hudFill, this.hudRune, this.hudText]);
+    hud.add([this.hudGlow, this.add.image(0, 0, 'hudFrame').setOrigin(0), this.hudTrail, this.hudHeal, this.hudFill, this.hudLow,
+      this.hudSheen, this.hudTicks, this.hudEdge, this.hudRune, this.hudText]);
     this.tweens.add({ targets: this.hudRune, alpha: 0.55, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.drawHp();
   }
 
-  drawHp() {
-    const { barW, barH } = HUD;
-    this.hpFillW = Math.round(barW * hpFraction(this.hp));
+  /** Follow this.hp with the chip bar (hpbar.js) and draw it; dtMs 0 just syncs after a change. */
+  drawHp(dtMs = 0) {
+    const { barX, barW, barH } = HUD, now = this.hudT, max = CONFIG.maxHp;
+    const bar = this.bar = hpBarStep(this.bar, this.hp, now, dtMs);
+    this.hpShown = bar.ghost;
+    const px = hp => Math.round(barW * hpFraction(hp));
+    this.hpFillW = px(bar.fill);
+    const look = hpBarLook(bar, now, max), shake = hpBarShake(bar, now);
+    this.hud.setPosition(HUD.x + shake.x, HUD.y + shake.y);
     this.hudFill.setCrop(0, 0, this.hpFillW, barH);
-    this.hudTrail.setCrop(0, 0, Math.round(barW * hpFraction(this.hpShown)), barH);
-    this.hudText.setText(`${Math.ceil(this.hp)} / ${CONFIG.maxHp}`);
+    this.hudLow.setCrop(0, 0, this.hpFillW, barH);
+    this.hudHeal.setCrop(0, 0, px(this.hp), barH).setVisible(this.hp > bar.fill + 0.01);
+    // Ghost: white flash right after the hit, then grey.
+    const grey = Math.round(0xb4 + (0xff - 0xb4) * look.flash), greyB = Math.round(0xbc + (0xff - 0xbc) * look.flash);
+    this.hudTrail.setCrop(0, 0, px(bar.ghost), barH).setTint((grey << 16) | (grey << 8) | greyB).setAlpha(0.9);
+    // Low HP: cross-fade to crimson, pulse it and the frame glow.
+    const lowK = look.low ? 0.55 + 0.45 * look.pulse : 0;
+    this.hudLow.setAlpha(lowK);
+    this.hudGlow.setAlpha(look.low ? 0.25 + 0.6 * look.pulse : 0);
+    // Sheen sweeps every 3.2 s, only over the fill; bright edge sits on the fill end.
+    const band = 64, span = barW - barH - band, sx = barH / 2 + ((now % 3200) / 3200) * (span + band * 2) - band;
+    const cx = Math.max(0, barH / 2 - sx);
+    this.hudSheen.setX(barX + sx).setCrop(cx, 0, Math.max(0, Math.min(band, this.hpFillW - sx) - cx), barH);
+    this.hudEdge.setX(barX + this.hpFillW).setVisible(this.hpFillW > 2 && this.hpFillW < barW - 2).setAlpha(0.55 + 0.45 * look.flash);
+    this.hudText.setText(`${Math.ceil(this.hp)} / ${max}`).setScale(look.pop)
+      .setColor(look.low ? '#ffd2c8' : '#fff4ea');
   }
 
   /** Take a hit (test hook now, enemies later). */
@@ -298,6 +356,7 @@ export class MainScene extends Phaser.Scene {
       this.player.setTintFill(0xffffff);
       this.time.delayedCall(70, () => this.player.clearTint());
       this.cameras.main.shake(120, 0.004);
+      this.bar = hpBarHit(this.bar, before - this.hp, this.hudT, this.state.mode === 'blockHold');
     }
     this.drawHp();
     return this.hp;
@@ -319,6 +378,7 @@ export class MainScene extends Phaser.Scene {
       p.setTintFill(r.blocked ? 0xffe9a0 : 0xffffff);
       this.time.delayedCall(70, () => p.clearTint());
       this.cameras.main.shake(120, r.blocked ? 0.002 : 0.005);
+      this.bar = hpBarHit(this.bar, r.dmg, this.hudT, r.blocked);
       this.drawHp();
     }
     if (this.hp <= 0) this.events.emit('playerDead');
@@ -336,6 +396,7 @@ export class MainScene extends Phaser.Scene {
   resetKnight(x) {
     const p = this.player;
     this.hp = this.hpShown = CONFIG.maxHp;
+    this.bar = newHpBar(this.hp);
     this.combat = newCombat();
     this.state = initialState();
     p.body.reset(x, p.y);
@@ -347,7 +408,6 @@ export class MainScene extends Phaser.Scene {
 
   heal(amount) {
     this.hp = Math.min(CONFIG.maxHp, this.hp + amount);
-    this.hpShown = Math.max(this.hpShown, this.hp);
     this.drawHp();
   }
 
@@ -376,10 +436,8 @@ export class MainScene extends Phaser.Scene {
     this.embers.forEachAlive(p => { p.velocityX += (wind - p.velocityX * 0.15) * dt; });
     this.bokeh.forEachAlive(p => { p.velocityX += (wind * 0.5 - p.velocityX * 0.1) * dt; });
 
-    if (this.hpShown > this.hp) {
-      this.hpShown = Math.max(this.hp, this.hpShown - 40 * dt);
-      this.drawHp();
-    }
+    this.hudT += delta;
+    this.drawHp(delta); // chip bar: ghost hold/drain, heal climb, shake, low-HP pulse
 
     const p = this.player;
     const prev = this.state;

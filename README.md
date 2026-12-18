@@ -23,7 +23,7 @@ World is 1800 px wide (flat arena, no floating ledges), knight walks the whole w
 
 ## HUD
 
-Health bar (src/scene.js buildHud): coral #FF7F50 fill with etched runes, bronze frame, rune emblem, engraved rune band, pale trail showing recent damage. `scene.damage(n)` / `scene.heal(n)`; a raised shield (blockHold) takes 20%.
+Health bar (src/scene.js buildHud): coral #FF7F50 fill with etched runes, bronze frame, rune emblem, engraved rune band, 10% notches and a sweeping sheen. On a hit the bar shakes (by hit size), the lost part flashes white, stays grey, then drains (motion in `src/hpbar.js`); a heal shows a gold preview while the fill climbs; under 30% HP it turns crimson and pulses. `scene.damage(n)` / `scene.heal(n)`; a raised shield (blockHold) takes 20%.
 Tune in `src/logic.js` (`LAYERS`, `PLATFORMS`, `CONFIG`).
 
 ## Boss fights
