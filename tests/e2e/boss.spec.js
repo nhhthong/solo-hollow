@@ -209,6 +209,19 @@ test.describe('boss 02 horsefly', () => {
     await until(page, s => s.boss.ents.some(e => e.kind === 'egg'), null, 30000);
   });
 
+  test('its body hits (dash, spin, slam) draw no box over the sprite (I-8)', async ({ page }) => {
+    await page.keyboard.press('u');
+    await page.keyboard.press('g');
+    await until(page, s => s.boss && s.boss.id === 'horsefly' && s.boss.state === 'idle', null, 30000);
+    await page.evaluate(() => { window.__ak.scene.god = true; });
+    await page.keyboard.press('Shift+Digit5'); // zigzag dash: a 'body' hitbox rides on the boss
+    const drawn = await page.waitForFunction(() => {
+      const a = window.__boss.arena();
+      return a.fight.ents.some(e => e.attached && e.kind === 'body') && { cmds: a.ge.commandBuffer.length };
+    }, null, { timeout: 30000, polling: 30 });
+    expect(await drawn.jsonValue()).toEqual({ cmds: 0 });
+  });
+
   test('has its own sprites, FX and marsh arena; leaving gives the old room back (D-42)', async ({ page }) => {
     const floor = () => page.evaluate(() => { const s = window.__ak.state(); return [s.arena, s.layers.floor[0].tex, s.layers.back[0].tex]; });
     expect(await floor()).toEqual([null, 'floor', 'back']);
