@@ -109,6 +109,10 @@ export class MainScene extends Phaser.Scene {
     this.boss = new BossArena(this, { dev: !!this.opts.dev });
 
     this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,UP,SPACE,A,D,W,J,K');
+    // Latch J taps: Phaser clears justDown on keyup, so a tap whose down and up
+    // land in the same (slow) frame would never reach readInput.
+    this.attackTapped = false;
+    this.keys.J.on('down', () => { this.attackTapped = true; });
     this.input.keyboard.addCapture('LEFT,RIGHT,UP,SPACE');
     this.touchAttackWas = false;
     this.opts.onReady?.(this);
@@ -413,7 +417,8 @@ export class MainScene extends Phaser.Scene {
 
   readInput() {
     const k = this.keys, t = this.touch;
-    const attack = Phaser.Input.Keyboard.JustDown(k.J) || (t.J && !this.touchAttackWas);
+    const attack = this.attackTapped || (t.J && !this.touchAttackWas);
+    this.attackTapped = false;
     this.touchAttackWas = !!t.J;
     return {
       left: k.LEFT.isDown || k.A.isDown || !!t.L,
