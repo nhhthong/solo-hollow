@@ -9,7 +9,7 @@ Tests:
 Controls: ←/→ or A/D move, ↑/W/Space jump, J attack, hold K to block.
 Mobile: virtual gamepad (analog stick: left/right, push up to jump; buttons: jump, attack, shield). Landscape = fullscreen overlay.
 
-`assets/*.png`: 6 frames of 200×300 each, green screen removed, every sheet normalized to the same character scale with feet on y=280.
+`assets/*.png`: 6 frames of 200×300 each, green screen removed, every sheet normalized to the same character scale with feet on y=280. Rebuild them from new green-screen sheets with `python3 tools/knight_sheets.py <folder with ant_knight_{idle,attack,block,jump}.png>` (Pillow, numpy, scipy): it keys the green, cuts each frame and lines it up with the current sheet.
 
 ## Parallax
 `assets/bg/` holds the 4 layers (from 2880×1440 art, resized to the 1440×720 view):
