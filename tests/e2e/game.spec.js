@@ -67,10 +67,11 @@ test.describe('Ant Knight', () => {
     expect(s.hpFillW).toBe(340);
     expect(s.hud.scroll).toBe(0);                       // fixed to the screen
     expect(s.hud.depth).toBeGreaterThan(s.layers.frame[0].depth); // above the frame art
-    const c = await pixel(page, 26 + 104 + 60, 22 + 30 + 18); // inside the bar, under the gloss
-    expect(c[0]).toBeGreaterThan(200);                  // coral: strong red,
-    expect(c[1]).toBeGreaterThan(80); expect(c[1]).toBeLessThan(170); // medium green,
-    expect(c[2]).toBeLessThan(120);                     // little blue
+    // Three spots 100 px apart: the 64 px sheen can cover at most one of them.
+    const spots = [];
+    for (const x of [40, 140, 240]) spots.push(await pixel(page, 26 + 104 + x, 22 + 30 + 18)); // one snapshot at a time
+    const coral = ([r, g, b]) => r > 200 && g > 80 && g < 170 && b < 120; // strong red, medium green, little blue
+    expect(spots.filter(coral).length).toBeGreaterThanOrEqual(2);
     const text = await page.evaluate(() => window.__ak.scene.hudText.text);
     expect(text).toBe('100 / 100');
     await page.evaluate(() => window.__ak.scene.damage(40));
@@ -79,6 +80,29 @@ test.describe('Ant Knight', () => {
     expect(s.hpFillW).toBe(204);
     expect(s.hpShown).toBeGreaterThan(60);              // trail still showing the lost HP
     await until(page, s => s.hpShown === 60);
+  });
+
+  test('health bar feel: the hit shakes it, the lost part stays grey then drains, low HP turns crimson, heals preview', async ({ page }) => {
+    const hud = () => page.evaluate(() => { const sc = window.__ak.scene; return { x: sc.hud.x, ghost: sc.bar.ghost, fill: sc.bar.fill, low: sc.hudLow.alpha, heal: sc.hudHeal.visible, scale: sc.hudText.scaleX }; });
+    await page.evaluate(() => window.__ak.scene.damage(30));
+    const xs = [];
+    for (let i = 0; i < 6; i++) xs.push((await hud()).x);
+    expect(xs.some(x => Math.abs(x - 26) > 0.5)).toBe(true);           // shook
+    let h = await hud();
+    expect(h.fill).toBe(70);
+    expect(h.ghost).toBe(100);                                          // grey part still there
+    const c = await pixel(page, 26 + 104 + Math.round(340 * 0.78), 22 + 30 + 27); // inside the lost part, under the HP number
+    expect(Math.abs(c[0] - c[2])).toBeLessThan(40);                     // grey/white, not coral
+    await until(page, s => s.hpShown === 70 && s.hud.x === 26);        // drained, shake over
+    await page.evaluate(() => window.__ak.scene.damage(50));            // 20 HP left
+    await until(page, () => true);
+    h = await hud();
+    expect(h.low).toBeGreaterThan(0.5);                                 // crimson cross-fade
+    await page.evaluate(() => window.__ak.scene.heal(40));
+    h = await hud();
+    expect(h.heal).toBe(true);                                          // gold preview to 60 while the fill climbs
+    expect(h.fill).toBeLessThan(60);
+    await until(page, s => s.hpFillW === 204);
   });
 
   test('a raised shield cuts the damage', async ({ page }) => {
