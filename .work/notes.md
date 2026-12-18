@@ -66,3 +66,5 @@ D-42 | 2026-12-18 | decision | T-40,art | Boss 02 art từ bộ v2 của user: i
 I-7 | 2026-12-18 | issue | T-40,art | Khung 0 của slam_windup và lay_eggs rỗng :: hình chạm mép trái ảnh nguồn ⇒ x0−2 âm, slice numpy âm cắt sai.
 F-7 | 2026-12-18 | fix | T-40 | for I-7: kẹp x0/y0 về 0 trước khi cắt; xem lại montage, đủ khung (confirmed).
 N-11 | 2026-12-18 | note | T-40,perf,e2e | Art horsefly + sàn marsh (~2,3 MB WebP) làm tải trang chậm thêm ~0,55 s (2,5 → 3,1 s headless, đo 3 lần mỗi bên); ≈13 s cho cả bộ e2e. Bộ e2e lần này 5,7 phút vì máy chậm hơn (6,5 fps so với ~11 fps lúc đo I-6), không phải do đổi code. Chưa cần tải art boss theo trận (lazy load); làm khi có art cả 5 boss.
+I-8 | 2026-12-18 | issue | T-43,bug,art | Trận Ruồi trâu: khung chữ nhật mờ đè lên hình boss khi lao zigzag, xoay hay đập búa :: hitbox gắn thân có kind riêng (body/hammer/spin) rơi vào nhánh vẽ "vùng hiệu ứng" (alpha 0.18) dành cho nón âm thanh. Lộ ra khi so ảnh chụp lúc nén asset (T-42).
+F-8 | 2026-12-18 | fix | T-43 | for I-8: boss có art thì không vẽ hitbox gắn thân, trừ 'cone' (vùng hiệu ứng thật). Boss greybox giữ nguyên. E2e mới: fail trước khi sửa, pass sau khi sửa (confirmed).

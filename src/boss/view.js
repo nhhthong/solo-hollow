@@ -198,7 +198,7 @@ export class BossArena {
     }
     const seen = new Set();
     for (const e of f.ents) {
-      if (e.attached && e.kind === 'hitbox') continue;
+      if (e.attached && (e.kind === 'hitbox' || (this.art && e.kind !== 'cone'))) continue; // with art the sprite shows the hit; a cone is an effect area
       if (this.ffv?.owns(e)) continue;
       if (this.art?.fx && this.drawEntFx(e)) { seen.add(e); continue; }
       const c = e.look?.color ?? ENT_COLORS[e.kind] ?? 0xcccccc;
