@@ -12,6 +12,44 @@ test.describe('Ant Knight', () => {
     expect(s).toMatchObject({ mode: 'idle', anim: 'idle', onGround: true, flipX: false });
   });
 
+  test('knight sheets (WebP) keep one scale and one baseline, transparent with no green left', async ({ page }) => {
+    // Regression for "the knight shrinks when attacking", moved here from the unit tests when
+    // the sheets became lossy WebP: decoding needs the browser.
+    const r = await page.evaluate(async () => {
+      const { CONFIG, SHEETS, SHEET_FRAMES } = await import('/src/logic.js');
+      const { width: FW, height: FH } = CONFIG.frame;
+      const out = {};
+      for (const n of SHEETS) {
+        const img = window.__ak.scene.textures.get(n).getSourceImage();
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+        const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
+        const d = ctx.getImageData(0, 0, c.width, c.height).data;
+        let green = 0;
+        for (let o = 0; o < d.length; o += 4) if (d[o + 3] > 128 && d[o + 1] > 180 && d[o] < 100 && d[o + 2] < 100) green++;
+        const frames = Array.from({ length: SHEET_FRAMES[n] }, (_, i) => {
+          let head = 0, bottomDark = -1;
+          for (let y = 0; y < FH; y++) for (let x = i * FW; x < (i + 1) * FW; x++) {
+            const o = (y * c.width + x) * 4;
+            if (d[o + 3] < 200) continue;
+            if (d[o] > 200 && d[o + 1] > 185 && d[o + 2] > 185) head++;          // pale head + antennae
+            if (d[o] + d[o + 1] + d[o + 2] < 200) bottomDark = Math.max(bottomDark, y); // dark legs/outline
+          }
+          return { head, bottomDark };
+        });
+        out[n] = { corner: d[3], green, head: frames[0].head, low: Math.max(...frames.map(f => f.bottomDark)) };
+      }
+      return { out, baseline: CONFIG.frame.baseline };
+    });
+    const ref = r.out.idle.head;
+    for (const [n, m] of Object.entries(r.out)) {
+      expect(m.corner, n).toBe(0);
+      expect(m.green, n).toBe(0);
+      expect(Math.sqrt(m.head / ref), n).toBeGreaterThan(0.92);
+      expect(Math.sqrt(m.head / ref), n).toBeLessThan(1.08);
+      expect(Math.abs(m.low - r.baseline), n).toBeLessThanOrEqual(6);
+    }
+  });
+
   test('loads all four parallax layers with the right scroll factors', async ({ page }) => {
     const { layers } = await state(page);
     expect(Object.keys(layers)).toEqual(['back', 'mid', 'floor', 'frame']);
