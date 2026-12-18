@@ -198,7 +198,7 @@ describe('horsefly fight', () => {
 
   it('can be beaten: every threshold fires once, mud starts at 25% and the boss dies', () => {
     const { snap, ctx } = simulate({
-      def: horsefly, x: 700, god: true, follow: true, swingEvery: 420, ms: 500000,
+      def: horsefly, seed: 2, x: 700, god: true, follow: true, swingEvery: 420, ms: 500000, // seed: samples ≥ 5 skills
       spearBottom: f => Math.min(G, f.boss.y + 60), // jump attacks reach the hovering body
     });
     expect(snap.state).toBe('dead');

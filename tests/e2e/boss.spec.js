@@ -19,16 +19,31 @@ test.describe('boss fight (M0)', () => {
   test.beforeEach(async ({ page }) => { ({ errors } = await openGame(page, '?dev=1')); });
   test.afterEach(() => expect(errors).toEqual([]));
 
-  test('the Boss menu starts a fight: camera locks, walls move to the view, HP bar shows', async ({ page }) => {
+  test('the Boss menu starts a fight: the whole room is the arena, HP bar shows', async ({ page }) => {
     await expect(page.locator('#panel')).toBeHidden();
     await startDummy(page);
     await expect(page.locator('#panel')).toBeHidden();
     const s = await state(page);
-    expect(s.cameraX).toBe(180);
-    expect(s.bounds).toEqual({ min: 180, max: 1620 });
+    expect(s.bounds).toEqual({ min: 0, max: 1800 }); // user bug: a boss used to shrink the room to 180–1620
     expect(s.hp).toBe(100);
     expect(s.boss).toMatchObject({ hp: 120, maxHp: 120, difficulty: 'hard' });
     await until(page, s => s.boss.state === 'skill' && s.boss.tele === 'normal');
+  });
+
+  test('in a fight the knight still reaches both room edges; a boss out of view gets an edge arrow', async ({ page }) => {
+    await startDummy(page);
+    await park(page, 2000); // boss idle, out of the way
+    await page.evaluate(() => { window.__boss.arena().fight.boss.x = 1700; });
+    await page.keyboard.down('ArrowLeft');
+    await until(page, s => s.bodyLeft <= 0.5 && s.cameraX < 0.5, null, 30000);
+    await page.keyboard.up('ArrowLeft');
+    await until(page, s => s.boss.offscreen === 1);   // boss at 1700, view 0–1440: arrow on the right
+    await page.keyboard.down('ArrowRight');
+    await until(page, s => s.bodyRight >= 1799.5 && s.cameraX > 359, null, 30000);
+    await page.keyboard.up('ArrowRight');
+    const s = await state(page);
+    expect(s.cameraX + 1440 - s.bodyRight).toBeLessThanOrEqual(1); // touches the right screen edge
+    expect(s.boss.offscreen).toBe(0);
   });
 
   test('the dummy telegraphs, rushes and knocks the knight back', async ({ page }) => {

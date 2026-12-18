@@ -8,7 +8,7 @@ import {
 import { STEPS, PASSIVES } from './steps.js';
 import { overlaps } from '../logic.js';
 
-export const ARENA = Object.freeze({ minX: 180, maxX: 1620, groundY: 595, ceilY: 40 });
+export const ARENA = Object.freeze({ minX: 0, maxX: 1800, groundY: 595, ceilY: 40 });
 export const GRAVITY = 2400;
 
 /**
@@ -22,7 +22,7 @@ export function createFight(def, opts = {}) {
     arena, t: 0, events: [], ents: [], nextId: 1,
     player: { x: 0, left: 0, right: 0, top: 0, bottom: arena.groundY, vx: 0, onGround: true, mode: 'idle', facing: 1, still: 0 },
     boss: {
-      x: opts.x ?? arena.maxX - 260, y: def.flying ? def.hoverY : arena.groundY,
+      x: opts.x ?? (arena.minX + arena.maxX) / 2 + 460, y: def.flying ? def.hoverY : arena.groundY,
       w: def.size.w, h: def.size.h, vx: 0, vy: 0, facing: -1, air: !!def.flying,
       hp: maxHp, maxHp, state: 'intro', until: 800, invulnUntil: 0, tele: null, dmgMul: 1,
       pose: null, flags: {}, hidden: false,
