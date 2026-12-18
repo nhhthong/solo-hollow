@@ -345,6 +345,14 @@ test.describe('combat (M0)', () => {
     expect(boxes[0].left).toBeGreaterThan(s0.x);
   });
 
+  test('a J tap whose down and up land in the same frame still swings', async ({ page }) => {
+    const s0 = await state(page);
+    await page.evaluate(() => {
+      for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { key: 'j', code: 'KeyJ', keyCode: 74, bubbles: true }));
+    });
+    await until(page, (s, id) => s.swingId > id, s0.swingId);
+  });
+
   test('at 0 HP the knight falls and stops', async ({ page }) => {
     await page.evaluate(() => window.__ak.scene.hit({ dmg: 999, sourceX: 0 }));
     await until(page, s => s.mode === 'dead');
