@@ -51,6 +51,9 @@ function start(saved = {}) {
     backgroundColor: '#14112a',
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     physics: { default: 'arcade', arcade: { gravity: { y: CONFIG.gravity } } },
+    // Phaser caps each frame's delta to 1/60 s for panicMax frames after start and every focus/resume (default 120).
+    // Below 60 fps that is slow motion: 120 frames at 12 fps = 10 s at 0.2× speed. Keep only a few frames (D-41).
+    fps: { panicMax: 3 },
     scene,
   });
   // Test hook used by the e2e suite.

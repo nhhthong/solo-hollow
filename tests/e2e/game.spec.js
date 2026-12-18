@@ -84,13 +84,18 @@ test.describe('Ant Knight', () => {
 
   test('health bar feel: the hit shakes it, the lost part stays grey then drains, low HP turns crimson, heals preview', async ({ page }) => {
     const hud = () => page.evaluate(() => { const sc = window.__ak.scene; return { x: sc.hud.x, ghost: sc.bar.ghost, fill: sc.bar.fill, low: sc.hudLow.alpha, heal: sc.hudHeal.visible, scale: sc.hudText.scaleX }; });
-    await page.evaluate(() => window.__ak.scene.damage(30));
-    const xs = [];
-    for (let i = 0; i < 6; i++) xs.push((await hud()).x);
-    expect(xs.some(x => Math.abs(x - 26) > 0.5)).toBe(true);           // shook
-    let h = await hud();
-    expect(h.fill).toBe(70);
-    expect(h.ghost).toBe(100);                                          // grey part still there
+    // read inside the 650 ms grey hold: the hit and the next two frames in one call
+    const hit = await page.evaluate(async () => {
+      const sc = window.__ak.scene;
+      sc.damage(30);
+      const shakeAmp = sc.bar.shakeAmp; // the offset itself (hpbar.test.js) is a 95 rad/s sine: ~10 fps samples land near its zeros
+      await new Promise(r => requestAnimationFrame(r));
+      return { shakeAmp, fill: sc.bar.fill, ghost: sc.bar.ghost };
+    });
+    expect(hit.shakeAmp).toBeGreaterThan(2);                            // shakes
+    expect(hit.fill).toBe(70);
+    expect(hit.ghost).toBe(100);                                        // grey part still there
+    let h;
     const c = await pixel(page, 26 + 104 + Math.round(340 * 0.78), 22 + 34 + 15); // inside the lost part, under the HP number
     expect(Math.abs(c[0] - c[2])).toBeLessThan(40);                     // grey/white, not coral
     await until(page, s => s.hpShown === 70 && s.hud.x === 26);        // drained, shake over
@@ -191,14 +196,18 @@ test.describe('Ant Knight', () => {
   test('J attacks without changing the character scale (bug fix)', async ({ page }) => {
     const before = await state(page);
     await page.keyboard.down('j'); // held until seen: a press can fall between two slow frames
-    await until(page, s => s.mode === 'attack');
+    // sample every frame of the swing in the page (a swing is only a few frames at headless frame rates)
+    const sizes = await page.evaluate(async () => {
+      const out = [];
+      for (let i = 0; i < 200 && out.length < 6; i++) {
+        const s = window.__ak.state();
+        if (s.mode === 'attack') out.push([s.scaleX, s.scaleY, s.displayHeight, s.texture]);
+        else if (out.length) break;
+        await new Promise(r => requestAnimationFrame(r));
+      }
+      return out;
+    });
     await page.keyboard.up('j');
-    const sizes = [];
-    for (let i = 0; i < 6; i++) {
-      const s = await state(page);
-      if (s.mode === 'attack') sizes.push([s.scaleX, s.scaleY, s.displayHeight, s.texture]);
-      await page.waitForTimeout(40);
-    }
     expect(sizes.length).toBeGreaterThan(0);
     for (const [sx, sy, h, tex] of sizes) {
       expect(tex).toBe('attack');
