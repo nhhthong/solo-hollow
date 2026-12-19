@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import beetle from '../../src/boss/defs/beetle.js';
 import { validateDef, telegraphs, MIN_WINDUP, applyMutation } from '../../src/boss/bossLogic.js';
-import { createFight, damageBoss, tick, spawn } from '../../src/boss/fight.js';
+import { createFight, damageBoss, tick, spawn, dmgOf } from '../../src/boss/fight.js';
 import { simulate, runSkill, countEv, knightRect } from './bossSim.js';
 
 const all = { ...beetle.skills, ...beetle.extraSkills };
@@ -30,13 +30,36 @@ describe('beetle def', () => {
 });
 
 describe('beetle skills', () => {
-  it('S1: charges to the wall and is stuck for 1100 ms', () => {
+  it('S1: charges into the wall, horn stuck 0.4 s then toppled: stunned 3 s in all (D-44)', () => {
     const { ctx } = runSkill(beetle, 'hornCharge', { x: 1500, god: true });
     expect(countEv(ctx, 'wallHit')).toBe(1);
     const wall = ctx.events.find(e => e.type === 'wallHit').t;
-    const rec = ctx.events.find(e => e.type === 'recover');
-    expect(rec.ms).toBe(1100);
-    expect(rec.t - wall).toBeLessThan(40);
+    const stuns = ctx.events.filter(e => e.type === 'stun');
+    expect(stuns.map(e => e.ms)).toEqual([400, 2600]);
+    expect(stuns[0].t - wall).toBeLessThan(40);
+    expect(stuns[1].t - stuns[0].t).toBeCloseTo(400, -2);
+    expect(stuns[0].ms + stuns[1].ms).toBe(3000);
+  });
+
+  // Knight standing inside the boss: contact hits while stunned vs while not (stunned: none, D-44).
+  const contactWhile = (skill, stunned) => {
+    const { ctx, f } = runSkill(beetle, skill, { x: 1500, knight: g => (!!g.boss.flags.stunned === stunned && g.boss.state === 'skill' ? knightRect(g.boss.x) : {}) });
+    const contact = dmgOf(f, beetle.contactDmg), stuns = ctx.events.filter(e => e.type === 'stun');
+    const inStun = t => stuns.some(e => t >= e.t && t < e.t + e.ms);
+    return ctx.hits.filter(h => h.dmg === contact && !h.knock && inStun(h.t) === stunned).length;
+  };
+  it('S1/S4: touching the stunned boss does no damage', () => {
+    expect(contactWhile('hornCharge', true)).toBe(0);
+    expect(contactWhile('elytraDive', true)).toBe(0);
+    expect(contactWhile('hornScoop', false)).toBeGreaterThan(0); // the same check does see contact hits
+  });
+
+  it('a stun is the punish window: hits during it take ×1.5 and build no stagger', () => {
+    const g = createFight(beetle); g.boss.state = 'idle';
+    g.boss.flags.stunned = true; g.boss.dmgMul = 1.5;
+    for (let i = 0; i < 12; i++) { g.t += 100; damageBoss(g, 10); }
+    expect(g.boss.state).toBe('idle');
+    expect(g.staggerHits).toHaveLength(0);
   });
 
   it('S1 hits for 20 and the wall drops bark chunks', () => {
@@ -48,9 +71,9 @@ describe('beetle skills', () => {
   it('S1+ (from 50%): charges twice and only gets stuck at the second wall', () => {
     const { ctx } = runSkill(beetle, 'hornCharge', { x: 900, god: true, thresholds: [75, 50] });
     expect(countEv(ctx, 'wallHit')).toBe(2);
-    const recs = ctx.events.filter(e => e.type === 'recover');
-    expect(recs).toHaveLength(1);
-    expect(recs[0].t).toBeGreaterThan(ctx.events.filter(e => e.type === 'wallHit')[1].t - 1);
+    const stuns = ctx.events.filter(e => e.type === 'stun');
+    expect(stuns).toHaveLength(2); // horn stuck, then toppled
+    expect(stuns[0].t).toBeGreaterThan(ctx.events.filter(e => e.type === 'wallHit')[1].t - 1);
   });
 
   it('S2: unblockable scoop flips the knight up for 18', () => {
@@ -80,7 +103,7 @@ describe('beetle skills', () => {
     g.boss.dmgMul = 1.5; exposedHit = damageBoss(g, 10);
     g.boss.dmgMul = 1; g.t += 7000; normalHit = damageBoss(g, 10);
     expect([exposedHit, normalHit]).toEqual([15, 10]);
-    expect(beetle.skills.elytraDive.timeline.find(s => s.t === 'recover').exposed).toBe(1.5);
+    expect(beetle.skills.elytraDive.timeline.find(s => s.t === 'recover')).toMatchObject({ exposed: 1.5, stun: 3000 }); // stunned 3 s after the drop (D-44)
     expect(f.ents.filter(e => e.tag === 'shadow')).toHaveLength(0);
   });
 

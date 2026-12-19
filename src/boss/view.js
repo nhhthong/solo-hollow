@@ -135,7 +135,7 @@ export class BossArena {
         vx: body.velocity.x, onGround: body.blocked.down, mode: sc.state.mode, facing: sc.state.facing,
         fx: activeFx(sc.combat, sc.gt),
       };
-      const events = tick(f, dt, { player, spear: sc.spear(), swingId: sc.swingId, hitPlayer: hit => sc.hitResult(hit) });
+      const events = tick(f, dt, { player, spears: sc.spears(), swingId: sc.swingId, hitPlayer: hit => sc.hitResult(hit) });
       for (const e of events) this.onEvent(e);
       if (f.boss.state === 'dead') this.finish('win');
       if (f.hold) {
@@ -191,7 +191,7 @@ export class BossArena {
         if (look.hat) this.drawRonin(s, alpha);
       }
       if (s.dmgMul > 1 && !this.art) g.lineStyle(3, 0x9ef0ff, 0.8).strokeRoundedRect(left, top, s.w, s.h, 16);
-      if (s.state === 'stagger') for (let i = 0; i < 3; i++) {
+      if (s.state === 'stagger' || s.flags.stunned) for (let i = 0; i < 3; i++) { // dizzy stars
         const a = sc.gt / 300 + (i * Math.PI * 2) / 3;
         g.fillStyle(0xfff3a0, 1).fillCircle(s.x + Math.cos(a) * 40, top - 20 + Math.sin(a) * 8, 6);
       }

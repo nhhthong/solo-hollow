@@ -27,16 +27,16 @@ Bọ hung tê giác khổng lồ đứng 2 chân, lính gác già của rừng g
 **Đòn mở màn:** S3 Dậm Đất. **Sau stagger:** luôn S5 Rít Cánh (đẩy người chơi ra).
 **Báo máu diegetic:** giáp cánh nhạt dần đen → nâu → olive → olive nứt theo P1→P4.
 
-**Cơ chế riêng — “Lún tường”:** mọi đòn lao chạm tường ⇒ boss kẹt sừng **1100 ms** (cửa sổ trừng phạt lớn nhất trận) + rơi mảnh vỏ cây từ trần.
+**Cơ chế riêng — “Lún tường”:** mọi đòn lao chạm tường ⇒ boss kẹt sừng 400 ms rồi **ngã ngửa, choáng 3 giây** (tổng; nhận ×1.5 sát thương, chạm thân không mất máu — D-44, cửa sổ trừng phạt lớn nhất trận) + rơi mảnh vỏ cây từ trần.
 
 ## 4. Năm skill gốc (P1)
 
 | # | Skill | Range | Windup | Active | Recovery | Dmg | Đỡ? | Né |
 |---|---|---|---|---|---|---|---|---|
-| S1 | Húc Sừng Xung Phong | any | 650 | tới tường | 1100 (kẹt) | 20 | ✔ | Nhảy qua |
+| S1 | Húc Sừng Xung Phong | any | 650 | tới tường | 3000 (kẹt 400 + ngã ngửa, choáng) | 20 | ✔ | Nhảy qua |
 | S2 | Xúc Lật | near | 450 🔴 | 250 | 700 | 18 | ✘ | Nhảy / lùi |
 | S3 | Dậm Đất Chấn Động | any | 700 | sóng tới tường | 600 | 15 | ✔ | Nhảy qua sóng |
-| S4 | Bổ Nhào Cánh Cứng | mid/far | 800 + 900 dò | 350 | 1200 (lộ bụng) | 25 / 12 | ✘ (slam) | Chạy khỏi bóng |
+| S4 | Bổ Nhào Cánh Cứng | mid/far | 800 + 900 dò | 350 | 3000 (lộ bụng, choáng) | 25 / 12 | ✘ (slam) | Chạy khỏi bóng |
 | S5 | Rít Cánh | any | 500 | 400 | 500 | 0 + 14 | ½ | Đỡ/đứng ngoài nón |
 
 ### S1 — Húc Sừng Xung Phong `hornCharge`
@@ -44,7 +44,7 @@ Bọ hung tê giác khổng lồ đứng 2 chân, lính gác già của rừng g
 - **Active:** cúi thấp (cao 160 px), lao **950 px/s** đến tường. Hitbox 200×160 sát sàn.
 - **Va tường:** shake 200 ms; 3 mảnh vỏ rơi ở x ngẫu nhiên (vùng cam 500 ms, hitbox 80×80, 12 dmg).
 - **Đỡ:** bị đẩy 150 px, nhận 20%.
-- **Trừng phạt:** 1100 ms kẹt sừng, đánh sau lưng.
+- **Trừng phạt:** kẹt sừng 400 ms rồi ngã ngửa, choáng 3 s (D-44).
 
 ### S2 — Xúc Lật `hornScoop` (pry-and-flip)
 - **Báo hiệu:** hạ đầu, sừng chạm đất, **lóe đỏ (phá thủ)** — sừng xúc *dưới* khiên.
@@ -61,7 +61,7 @@ Bọ hung tê giác khổng lồ đứng 2 chân, lính gác già của rừng g
 - **Báo hiệu:** mở giáp cánh, cánh màng rung (`sfx.beetle.buzz`), viền vàng 800 ms.
 - Bay vụng về lên khỏi màn hình (y −200). **Bóng cam** dưới sàn bám x người chơi 900 ms → **chốt** → lóe đỏ → 350 ms sau rơi.
 - **Slam:** hitbox 240×200, 25 dmg, phá thủ. Sóng đáp đất nhỏ: cao 60, 400 px mỗi bên, 700 px/s, 12 dmg.
-- **Recovery 1200 ms – “lộ bụng”:** cánh còn mở, nhận **×1.5 sát thương** (giáp cánh đang mở — cảm hứng thật: bọ hung bay kém, hở bụng khi mở elytra).
+- **Recovery 3000 ms – “lộ bụng”, choáng (D-44), chạm thân không mất máu:** cánh còn mở, nhận **×1.5 sát thương** (giáp cánh đang mở — cảm hứng thật: bọ hung bay kém, hở bụng khi mở elytra).
 
 ### S5 — Rít Cánh `stridulate`
 - **Báo hiệu:** cọ bụng vào mép giáp, rung thân, viền vàng.
@@ -135,7 +135,7 @@ SFX: `sfx.beetle.{scrape,charge,wallhit,stomp,buzz,hiss,pincer,roar,death}`.
 ## 8. Checklist test
 - [ ] Def có S1–S5, đột biến đúng 75/50/25.
 - [ ] Mọi chiêu mặt đất cao ≤ 220 px (S1 160, S2 90, S3 70, sóng S4 60).
-- [ ] S1 va tường ⇒ trạng thái `wall_stuck` đúng 1100 ms.
+- [ ] S1 va tường ⇒ `wall_stuck` 400 ms rồi `land_exposed` (choáng), tổng 3000 ms.
 - [ ] S1+ ở P3: lao 2 lần, chỉ kẹt ở lần 2.
 - [ ] S4 recovery nhận ×1.5 sát thương; ngoài recovery ×1.0.
 - [ ] S6 sát thương giảm 30% sau mốc 50%.

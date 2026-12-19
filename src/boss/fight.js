@@ -90,6 +90,7 @@ export function endSkill(f, cancelled = false) {
   for (const e of f.ents) if (e.attached || e.skillOnly) kill(f, e);
   const b = f.boss;
   b.tele = null; b.code = null; b.pose = null; b.dmgMul = 1; b.vx = 0; b.hidden = false; b.kin = false; // a walker left mid-air falls
+  b.noContact = false; b.flags.stunned = false; if (f.run.flag) b.flags[f.run.flag] = false; // a cut-short recover leaves no flag behind
   if (f.hold) releaseHold(f, null);
   f.run = null;
   if (!cancelled) {
@@ -138,12 +139,13 @@ export function damageBoss(f, amount, { raw = false, quiet = false } = {}) {
   if (b.hp <= 0) {
     endSkill(f, true);
     b.state = 'dead';
+    if (f.light) f.light = { ...f.light, lamp: 0, eyes: false }; // the lamp goes out on the killing hit, not a frame later
     f.ents = f.ents.filter(e => e.persistent);
     emit(f, 'dead');
     return dmg;
   }
   f.pending.push(...crossed(before, b.hp, b.maxHp, [...f.done, ...f.pending]));
-  if (b.state !== 'stagger' && !raw) {
+  if (b.state !== 'stagger' && !raw && !b.flags.stunned) { // a stun is already the punish window: no stagger on top (D-44)
     const r = staggerHit(f.staggerHits, f.t, f.def.stagger);
     f.staggerHits = r.hits;
     if (r.stagger) startStagger(f);
@@ -325,8 +327,12 @@ function hurtPlayer(f) {
   }
 }
 
-function spearHits(f, spear, swingId) {
-  if (!spear || swingId === undefined) return;
+/** spears: [{ box, id }] this frame (a flurry can land several stabs in one slow frame); each id hits a target once. */
+function spearHits(f, spears) {
+  for (const { box, id } of spears) if (box && id !== undefined) spearHit(f, box, id);
+}
+
+function spearHit(f, spear, swingId) {
   const b = f.boss;
   const targets = [];
   if (b.state !== 'dead' && !b.hidden && overlaps(spear, bossRect(b))) targets.push('boss');
@@ -402,7 +408,7 @@ export function tick(f, dt, input) {
   if (f.hold) STEPS.grabStart.holdTick(f, dt);
   if (b.state !== 'dead') {
     hurtPlayer(f);
-    spearHits(f, input.spear, input.swingId);
+    spearHits(f, input.spears ?? (input.spear ? [{ box: input.spear, id: input.swingId }] : []));
   }
   f.ents = f.ents.filter(e => !e.dead);
   return f.events;

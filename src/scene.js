@@ -1,4 +1,4 @@
-import { CONFIG, ANIMS, SHEETS, LAYERS, ARENA_LAYERS, layersFor, GUARD, initialState, step, applyDamage, hpFraction, newCombat, resolveHit, guardStep, attackBox, dotDamage, activeDots, activeFx, confuseInput, knightSlow } from './logic.js';
+import { CONFIG, ANIMS, SHEETS, LAYERS, ARENA_LAYERS, layersFor, GUARD, COMBO, FLURRY_MS, nextCombo, flurryStabs, flurryBox, initialState, step, applyDamage, hpFraction, newCombat, resolveHit, guardStep, attackBox, dotDamage, activeDots, activeFx, confuseInput, knightSlow } from './logic.js';
 import { BossArena } from './boss/view.js';
 import { BOSS_ART, artPath } from './boss/art.js';
 import { newHpBar, hpBarStep, hpBarHit, hpBarShake, hpBarLook } from './hpbar.js';
@@ -99,6 +99,7 @@ export class MainScene extends Phaser.Scene {
 
     this.shadow = this.add.ellipse(p.x, G, 90, 14, 0x000000, 0.4).setDepth(D.player - 0.1);
     this.guardG = this.add.graphics().setDepth(D.player + 0.2);
+    this.stabG = this.add.graphics().setDepth(D.player + 0.1); // flurry streaks
     this.guardAlpha = 0;
 
     const cam = this.cameras.main;
@@ -121,6 +122,10 @@ export class MainScene extends Phaser.Scene {
     this.swingId = 0;
     this.swingStart = 0;
     this.swingPrevMs = 0;
+    this.combo = 0;              // swings chained so far (COMBO): the 3rd becomes the flurry
+    this.swingEnd = -1e9;        // game time the last swing was still running
+    this.attackBuf = 0;          // game time of a J press kept during a swing (0 = none)
+    this.frameSpears = [];
     this.buildHud();
 
     this.boss = new BossArena(this, { dev: !!this.opts.dev });
@@ -428,10 +433,34 @@ export class MainScene extends Phaser.Scene {
   }
 
   /** Spear rect this frame, or null (prev swing time makes slow frames still count). */
-  spear() {
-    if (this.state.mode !== 'attack') return null;
-    const p = this.player, ms = this.gt - this.swingStart;
-    return attackBox(p.x, p.body.bottom, this.state.facing, ms, this.swingPrevMs);
+  spear() { return this.spears()[0]?.box ?? null; }
+
+  /** Every spear hit this frame as { box, id }: one for a swing, one per stab of the flurry (ids are unique per stab). */
+  spears() {
+    const p = this.player, ms = this.gt - this.swingStart, mode = this.state.mode;
+    if (mode === 'attack') {
+      const box = attackBox(p.x, p.body.bottom, this.state.facing, ms, this.swingPrevMs);
+      return box ? [{ box, id: this.swingId }] : [];
+    }
+    if (mode !== 'flurry') return [];
+    return flurryStabs(ms, this.swingPrevMs).map(i => {
+      const { line, ...box } = flurryBox(p.x, p.body.bottom, this.state.facing, i);
+      return { box, id: `${this.swingId}.${i}` };
+    });
+  }
+
+  /** Flurry streaks: a white line along each stab's fan angle, fading out after it. */
+  drawStabs() {
+    const g = this.stabG; g.clear();
+    if (this.state.mode !== 'flurry') return;
+    const p = this.player, ms = this.gt - this.swingStart, fl = COMBO.flurry;
+    for (let i = 0; i < fl.stabs; i++) {
+      const t0 = fl.startMs + i * fl.stabMs, k = 1 - (ms - t0) / (fl.stabMs * 1.6);
+      if (ms < t0 || k <= 0) continue;
+      const { x0, y0, x1, y1 } = flurryBox(p.x, p.body.bottom, this.state.facing, i).line;
+      g.lineStyle(9, 0xfff4d8, 0.25 * k).lineBetween(x0, y0, x1, y1);
+      g.lineStyle(3, 0xffffff, 0.9 * k).lineBetween(x0, y0, x1, y1);
+    }
   }
 
   /** Full HP, no i-frames, standing at x (fight start and retry). */
@@ -442,6 +471,7 @@ export class MainScene extends Phaser.Scene {
     this.combat = newCombat();
     this.guardAlpha = 0;
     this.state = initialState();
+    this.combo = 0; this.attackBuf = 0;
     p.body.reset(x, p.y);
     p.setAngle(0).setAlpha(1).clearTint().setFlipX(false);
     this.animDone = false;
@@ -491,10 +521,18 @@ export class MainScene extends Phaser.Scene {
     const hurt = this.boss.holding ? { vx: 0, vy: null } : gt < c.hurtUntil ? c.hurt : null;
     const fx = activeFx(this.combat, gt);
     this.combat = guardStep(this.combat, gt, ms); // shield stamina refills
-    const next = step(prev, confuseInput(this.readInput(), fx.includes('confuse')), {
+    const swinging = prev.mode === 'attack' || prev.mode === 'flurry';
+    if (prev.mode === 'flurry' && gt - this.swingStart >= FLURRY_MS) this.animDone = true; // its anim loops: timed
+    if (swinging) this.swingEnd = gt;
+    const input = this.readInput();
+    if (input.attack && swinging && !this.animDone) { this.attackBuf = gt; input.attack = false; } // keep it for the end of the swing
+    else if (this.attackBuf && (!swinging || this.animDone)) { input.attack ||= gt - this.attackBuf <= COMBO.bufferMs; this.attackBuf = 0; }
+    const combo = nextCombo(this.combo, swinging && this.animDone ? 0 : gt - this.swingEnd);
+    const next = step(prev, confuseInput(input, fx.includes('confuse')), {
       onGround: p.body.blocked.down,
       vy: p.body.velocity.y,
       animDone: this.animDone,
+      flurry: combo === COMBO.hits,
       hurt,
       grabbed: this.boss.holding,
       stunned: gt < this.combat.stunUntil,
@@ -507,15 +545,17 @@ export class MainScene extends Phaser.Scene {
     if (next.vy !== null) p.setVelocityY(next.vy);
     p.setFlipX(next.facing < 0);
 
-    const restart = next.mode === 'attack' && prev.mode === 'attack' && this.animDone;
+    const nextSwing = next.mode === 'attack' || next.mode === 'flurry';
+    const restart = nextSwing && swinging && this.animDone;
     if (next.mode !== prev.mode || restart) {
       this.animDone = false;
       p.play(next.mode);
     }
-    if (next.mode === 'attack' && (prev.mode !== 'attack' || restart)) {
+    if (nextSwing && (!swinging || restart || next.mode !== prev.mode)) {
       this.swingId++;
       this.swingStart = gt;
       this.swingPrevMs = -1;
+      this.combo = next.mode === 'flurry' ? 0 : combo;
     }
     this.state = next;
     p.setAlpha(gt < c.iUntil && next.mode !== 'dead' ? (Math.floor(gt / 80) % 2 ? 0.35 : 1) : 1);
@@ -529,6 +569,8 @@ export class MainScene extends Phaser.Scene {
     }
     this.shadow.setPosition(p.x, p.body.bottom).setAlpha(p.body.blocked.down ? 0.4 : 0);
     this.drawGuard(ms);
+    this.drawStabs();
+    this.frameSpears = this.spears(); // what hit this frame (read after the frame, e.g. by tests)
     this.endFrame(gt);
   }
 
@@ -560,7 +602,7 @@ export class MainScene extends Phaser.Scene {
 
   /** Remember this frame's swing time; call after everything that read spear() this frame. */
   endFrame(time) {
-    if (this.state.mode === 'attack') this.swingPrevMs = time - this.swingStart;
+    if (this.state.mode === 'attack' || this.state.mode === 'flurry') this.swingPrevMs = time - this.swingStart;
   }
 
   snapshot() {
@@ -582,7 +624,7 @@ export class MainScene extends Phaser.Scene {
       hp: this.hp, hpShown: this.hpShown, hpFillW: this.hpFillW,
       guard: this.combat.guard, guardBroken: this.combat.guardBroken, stunned: this.gt < this.combat.stunUntil,
       iframes: this.gt < this.combat.iUntil, dots: activeDots(this.combat, this.gt), fx: activeFx(this.combat, this.gt), hurt: this.state.mode === 'hurt', alpha: p.alpha,
-      swingId: this.swingId, spear: this.spear(), god: !!this.god, boss: this.boss.snapshot(),
+      swingId: this.swingId, combo: this.combo, spear: this.spear(), spears: this.spears().length, god: !!this.god, boss: this.boss.snapshot(),
       hud: { x: this.hud.x, y: this.hud.y, depth: this.hud.depth, scroll: this.hud.scrollFactorX },
       embers: this.embers.getAliveParticleCount(), bokeh: this.bokeh.getAliveParticleCount(),
       wind: this.wind,

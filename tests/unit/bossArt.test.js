@@ -70,7 +70,8 @@ describe('pickAnim (beetle)', () => {
     expect(pick({ state: 'stagger' })).toBe('stagger');
     expect(pick({ state: 'skill', skill: 'hornCharge' }, 'telegraph')).toBe('charge_windup');
     expect(pick({ state: 'skill', skill: 'hornCharge' }, 'dash')).toBe('charge_run');
-    expect(pick({ state: 'skill', skill: 'hornCharge', flags: { stuck: true } }, 'wait')).toBe('wall_stuck');
+    expect(pick({ state: 'skill', skill: 'hornCharge', flags: { stuck: true } }, 'recover')).toBe('wall_stuck');
+    expect(pick({ state: 'skill', skill: 'hornCharge', flags: { toppled: true } }, 'recover')).toBe('land_exposed');
     expect(pick({ state: 'skill', skill: 'stomp' }, 'telegraph')).toBe('stomp_raise');
     expect(pick({ state: 'skill', skill: 'stomp' }, 'hitbox')).toBe('stomp_slam');
     expect(pick({ state: 'skill', skill: 'elytraDive', flags: { bellyUp: true } }, 'wait')).toBe('land_exposed');
@@ -84,7 +85,7 @@ describe('pickAnim (beetle)', () => {
     const skills = [...Object.keys(def.skills), ...Object.keys(def.extraSkills ?? {})];
     const states = ['idle', 'intro', 'stagger', 'transform', 'dead', 'skill'];
     const steps = [null, 'telegraph', 'dash', 'spawn', 'recover', 'face', 'fall', 'hitbox', 'wait', 'holdWait', 'next', 'boss'];
-    const flags = [{}, { stuck: true }, { bellyUp: true }];
+    const flags = [{}, { stuck: true }, { toppled: true }, { bellyUp: true }];
     const seen = new Set();
     for (const state of states) for (const skill of skills) for (const t of steps) for (const f of flags)
       for (const hold of [null, {}]) for (const held of [false, true]) for (const moving of [false, true]) {

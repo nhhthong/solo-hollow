@@ -1,15 +1,49 @@
 import { describe, it, expect } from 'vitest';
-import { COMBAT, CONFIG, GUARD, attackBox, resolveHit, guardStep, newCombat, step, initialState, overlaps, applyStatus, dotDamage, DOTS } from '../../src/logic.js';
+import { ANIMS, COMBO, FLURRY_MS, nextCombo, flurryStabs, flurryBox, COMBAT, CONFIG, GUARD, attackBox, resolveHit, guardStep, newCombat, step, initialState, overlaps, applyStatus, dotDamage, DOTS } from '../../src/logic.js';
 
 const ground = { onGround: true, vy: 0, animDone: false };
 const pcAt = (over = {}) => ({ ...newCombat(), x: 500, facing: 1, mode: 'idle', ...over });
 
+describe('combo: the 3rd chained swing is a flurry of 5 fanned stabs (D-44)', () => {
+  it('counts swings chained within chainMs and starts over after the flurry or a pause', () => {
+    expect(nextCombo(0, 0)).toBe(1);
+    expect(nextCombo(1, 100)).toBe(2);
+    expect(nextCombo(2, COMBO.chainMs)).toBe(COMBO.hits); // = flurry
+    expect(nextCombo(2, COMBO.chainMs + 1)).toBe(1);      // too slow: a fresh swing
+    expect(nextCombo(COMBO.hits, 0)).toBe(1);
+  });
+  it("step(): a press with env.flurry starts the flurry, which runs to its end and can't be blocked out of", () => {
+    const env = { ...ground, flurry: true };
+    expect(step(initialState(), { attack: true }, env).mode).toBe('flurry');
+    expect(step({ mode: 'flurry', facing: 1 }, { block: true, attack: true }, { ...ground }).mode).toBe('flurry');
+    expect(step({ mode: 'flurry', facing: 1 }, {}, { ...ground, animDone: true }).mode).toBe('idle');
+    expect(step(initialState(), { attack: true }, ground).mode).toBe('attack');
+  });
+  it('five stabs in order; a slow frame that jumps over stabs still lands each of them', () => {
+    const seen = [];
+    for (let t = 0, prev = -1; t <= FLURRY_MS; prev = t, t += 16) seen.push(...flurryStabs(t, prev));
+    expect([...new Set(seen)]).toEqual([0, 1, 2, 3, 4]); // a stab spans a few frames; its id lands it once
+    expect(flurryStabs(300, 50)).toEqual([0, 1, 2, 3]); // one 250 ms frame
+    expect(FLURRY_MS).toBeLessThan(600);
+  });
+  it('fans from high to low in front of the knight', () => {
+    const boxes = [0, 1, 2, 3, 4].map(i => flurryBox(500, 595, 1, i));
+    expect(boxes.every(b => b.left > 500)).toBe(true);
+    expect(boxes[0].line.y1).toBeLessThan(boxes[2].line.y1);
+    expect(boxes[4].line.y1).toBeGreaterThan(boxes[2].line.y1);
+    expect(flurryBox(500, 595, -1, 2).right).toBeLessThan(500);
+  });
+});
+
 describe('player attack hitbox (D-8)', () => {
-  it('is 110×90, 10 damage, active 80 ms', () => {
+  it('is 110×90, 10 damage, active on the thrust frames (2–3) of the faster swing', () => {
     expect(COMBAT.playerHit).toBe(10);
     expect(COMBAT.attackBox.w).toBe(110);
     expect(COMBAT.attackBox.h).toBe(90);
-    expect(COMBAT.attackActive[1] - COMBAT.attackActive[0]).toBe(80);
+    const frameMs = 1000 / ANIMS.attack.rate;
+    expect(ANIMS.attack.rate).toBe(22); // 273 ms a swing (was 375, D-44)
+    expect(COMBAT.attackActive[0]).toBeCloseTo(1.9 * frameMs, -1);
+    expect(COMBAT.attackActive[1]).toBeCloseTo(3.2 * frameMs, -1);
   });
   it('exists only inside the active window', () => {
     const [a, b] = COMBAT.attackActive;
