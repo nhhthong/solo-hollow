@@ -408,7 +408,7 @@ test.describe('combat (M0)', () => {
 
   test('J swings the spear: the hitbox appears in front during the swing', async ({ page }) => {
     await page.evaluate(() => { window.__spear = []; const sc = window.__ak.scene;
-      sc.events.on('postupdate', () => { const b = sc.spear(); if (b) window.__spear.push(b); }); });
+      sc.events.on('postupdate', () => { const b = sc.frameSpears[0]?.box; if (b) window.__spear.push(b); }); }); // spear() after the frame has moved on
     const s0 = await state(page);
     await page.keyboard.press('j');
     await until(page, (s, id) => s.swingId > id && s.mode !== 'attack', s0.swingId);

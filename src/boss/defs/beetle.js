@@ -8,7 +8,12 @@ const bark = (n, warn, dmg) => ({
   t: 'spawn', kind: 'rock', tag: 'bark', at: 'random', n, minGap: 160, w: 80, h: 80, y: 'ceil',
   warn, ay: 2600, floor: 'die', dmg, dieOnHit: true, marker: 'floor', look: { color: 0x8c6a48 },
 });
-const wallStuck = [bark(3, 500, 12), { t: 'recover', ms: 1100, flag: 'stuck', pose: CHARGE_POSE }];
+// Stunned on its back for 3 s after the wall hit and after the dive (D-44): takes 1.5x damage, its body doesn't hurt.
+const TOPPLED = { w: 260, h: 150 };
+const STUN_MS = 3000;
+const stunned = (flag, ms = STUN_MS, pose = TOPPLED) => ({ t: 'recover', stun: ms, exposed: 1.5, flag, pose });
+// Wall hit: the horn sticks for 0.4 s, then it topples onto its back for the rest of the 3 s.
+const wallStuck = [bark(3, 500, 12), stunned('stuck', 400, CHARGE_POSE), stunned('toppled', STUN_MS - 400)];
 const wave = (h, speed, dmg, life) => ({
   t: 'spawn', kind: 'wave', at: 'boss', w: 60, h, y: 'floor', vx: speed, both: true, wall: 'die', life, dmg,
   knock: { dist: 90, ms: 200 }, look: { color: 0xd8b070 },
@@ -22,7 +27,7 @@ export default {
   // Elytra dries from black to olive as it weakens (diegetic HP, §3).
   look: { color: 0x3a2614, phaseColors: [0x3e2c22, 0x6a4422, 0x6e6c34, 0x8a8650], accent: 0xc8a060 },
   skills: {
-    // S1: paw the ground, then charge to the wall and get the horn stuck (biggest punish window).
+    // S1: paw the ground, then charge into the wall and topple over, stunned (biggest punish window).
     hornCharge: {
       range: 'any', weight: W(3, 3, 4, 3), cooldownMs: 2500,
       timeline: [
@@ -61,7 +66,7 @@ export default {
         { t: 'warpTo', tag: 'shadow' }, { t: 'hide', value: false }, { t: 'killTag', tag: 'shadow' },
         { t: 'fall', height: 600, vy: 1300, hit: { w: 240, h: 200, dmg: 25, unblockable: true, knock: { dist: 200, ms: 300 } } },
         wave(60, 700, 12, 570),
-        { t: 'recover', ms: 1200, exposed: 1.5, flag: 'bellyUp' },
+        stunned('bellyUp'),
       ],
     },
     // S5: stridulation cone pushes the knight 300 px (no damage) while bark rains; near a wall it chains S1.

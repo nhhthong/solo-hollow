@@ -117,18 +117,28 @@ export const STEPS = {
     end(f) { f.boss.tele = null; f.boss.code = null; },
   },
   wait: timed((f, s) => (s.scaled ? s.ms / f.diff.speed : s.ms)),
-  /** Punish window: shortened 10% per phase; exposed multiplies the damage the boss takes. */
+  /**
+   * Punish window: shortened 10% per phase; exposed multiplies the damage the boss takes.
+   * stun: ms (not shortened): the boss is stunned (dizzy stars), its body doesn't hurt the knight (D-44).
+   */
   recover: {
     start(f, s, st) {
-      st.left = recoverMs(f, s.ms);
-      f.boss.dmgMul = s.exposed ?? 1;
-      f.boss.vx = 0;
-      if (s.pose !== undefined) f.boss.pose = s.pose;
-      if (s.flag) f.boss.flags[s.flag] = true;
+      const b = f.boss;
+      st.left = s.stun ?? recoverMs(f, s.ms);
+      b.dmgMul = s.exposed ?? 1;
+      b.vx = 0;
+      if (s.pose !== undefined) b.pose = s.pose;
+      if (s.flag) { b.flags[s.flag] = true; f.run.flag = s.flag; }
+      if (s.stun) { b.noContact = true; b.flags.stunned = true; emit(f, 'stun', { ms: st.left }); }
       emit(f, 'recover', { ms: st.left });
     },
     update(f, s, st, dt) { st.left -= dt; return st.left <= 0; },
-    end(f, s) { f.boss.dmgMul = 1; f.boss.pose = null; if (s.flag) f.boss.flags[s.flag] = false; },
+    end(f, s) {
+      const b = f.boss;
+      b.dmgMul = 1; b.pose = null;
+      if (s.flag) b.flags[s.flag] = false;
+      if (s.stun) { b.noContact = false; b.flags.stunned = false; }
+    },
   },
   face: { start(f) { const d = sign(f.player.x - f.boss.x); if (d) f.boss.facing = d; } },
   turn: { start(f) { f.boss.facing = -f.boss.facing; } },

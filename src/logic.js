@@ -23,7 +23,8 @@ export const ANIMS = Object.freeze({
   run: { sheet: 'run', start: 0, end: 5, rate: 15, repeat: -1 },
   jump: { sheet: 'jump', start: 1, end: 3, rate: 12, repeat: 0 },
   fall: { sheet: 'jump', start: 4, end: 4, rate: 1, repeat: 0 },
-  attack: { sheet: 'attack', start: 0, end: 5, rate: 16, repeat: 0 },
+  attack: { sheet: 'attack', start: 0, end: 5, rate: 22, repeat: 0 }, // 273 ms a swing (was 16 fps / 375 ms, D-44)
+  flurry: { sheet: 'attack', start: 2, end: 3, rate: 28, repeat: -1 },  // combo finisher: thrust frames, looped (COMBO)
   blockIn: { sheet: 'block', start: 0, end: 3, rate: 18, repeat: 0 },
   blockHold: { sheet: 'block', start: 4, end: 4, rate: 1, repeat: 0 },
   blockOut: { sheet: 'block', start: 5, end: 5, rate: 12, repeat: 0 },
@@ -107,7 +108,7 @@ function baseStep(prev, input, env) {
   let facing = prev.facing;
 
   // Blocking: only on the ground; the shield pose is held while the key is down. A broken guard can't block.
-  if (input.block && onGround && prev.mode !== 'attack' && !env.guardBroken) {
+  if (input.block && onGround && prev.mode !== 'attack' && prev.mode !== 'flurry' && !env.guardBroken) {
     const mode = prev.mode === 'blockIn' ? (animDone ? 'blockHold' : 'blockIn')
       : prev.mode === 'blockHold' ? 'blockHold' : 'blockIn';
     return { mode, facing, vx: 0, vy: null };
@@ -117,15 +118,10 @@ function baseStep(prev, input, env) {
 
   if (dir) facing = dir;
 
-  // Attack: plays to the end; slow movement on the ground, normal in the air.
-  if (prev.mode === 'attack' && !animDone) {
-    const speed = onGround ? CONFIG.attackMoveSpeed : CONFIG.runSpeed;
-    return { mode: 'attack', facing, vx: dir * speed, vy: null };
-  }
-  if (input.attack) {
-    const speed = onGround ? CONFIG.attackMoveSpeed : CONFIG.runSpeed;
-    return { mode: 'attack', facing, vx: dir * speed, vy: null };
-  }
+  // Attack (and the combo flurry, env.flurry): plays to the end; slow movement on the ground, normal in the air.
+  const swingSpeed = onGround ? CONFIG.attackMoveSpeed : CONFIG.runSpeed;
+  if ((prev.mode === 'attack' || prev.mode === 'flurry') && !animDone) return { mode: prev.mode, facing, vx: dir * swingSpeed, vy: null };
+  if (input.attack) return { mode: env.flurry ? 'flurry' : 'attack', facing, vx: dir * swingSpeed, vy: null };
 
   const vx = dir * CONFIG.runSpeed;
   if (input.jump && onGround) return { mode: 'jump', facing, vx, vy: CONFIG.jumpVelocity };
@@ -167,7 +163,7 @@ export function stickInput(dx, dy, radius, dead = 0.3) {
 export const COMBAT = Object.freeze({
   playerHit: 10,
   attackBox: { w: 110, h: 90, top: 140, reach0: 16 },
-  attackActive: [120, 200], // ms after the swing starts (attack anim: 6 frames at 16 fps = 375 ms)
+  attackActive: [87, 145], // ms after the swing starts: frames ~2–3 of the attack anim (6 frames at 22 fps = 273 ms)
   iframesMs: 900,
 });
 
@@ -183,6 +179,49 @@ export function attackBox(x, bottom, facing, swingMs, prevMs = swingMs) {
   const { w, h, top, reach0 } = COMBAT.attackBox;
   const left = facing > 0 ? x + reach0 : x - reach0 - w;
   return { left, right: left + w, top: bottom - top, bottom: bottom - top + h };
+}
+
+/**
+ * Combo (tam liên kích, D-44): a 3rd swing pressed within chainMs of the end of the 2nd becomes the flurry,
+ * 5 quick stabs fanned from the spear (45 px above the feet), 36° up to 12° down. Each stab is its own hit (playerHit each).
+ * A press during a swing is kept (bufferMs) and fires as soon as the swing ends, so mashing J chains.
+ */
+export const COMBO = Object.freeze({
+  chainMs: 450,
+  hits: 3,
+  bufferMs: 300,
+  flurry: { stabs: 5, startMs: 60, stabMs: 70, activeMs: 45, endMs: 120, angles: [36, 24, 12, 0, -12], reach: 175, from: 30, thick: 46, chest: 45 },
+});
+const FL = COMBO.flurry;
+export const FLURRY_MS = FL.startMs + FL.stabs * FL.stabMs + FL.endMs; // 530
+
+/** Combo count after a new swing; gapMs = time since the last swing ended. The count reaching COMBO.hits = flurry. */
+export const nextCombo = (count, gapMs) => (count > 0 && count < COMBO.hits && gapMs <= COMBO.chainMs ? count + 1 : 1);
+
+/** Stab i of the flurry: [start, end) ms after the flurry starts. */
+export const stabWindow = i => { const a = FL.startMs + i * FL.stabMs; return [a, a + FL.activeMs]; };
+
+/** Stabs whose active part overlaps (prevMs, ms]: a slow frame that jumps over a stab still lands it. */
+export function flurryStabs(ms, prevMs = ms) {
+  const out = [];
+  for (let i = 0; i < FL.stabs; i++) {
+    const [a, b] = stabWindow(i);
+    if (a <= ms && b > prevMs) out.push(i);
+  }
+  return out;
+}
+
+/** World rect around stab i (from the chest along its fan angle) and the stab's line for drawing. */
+export function flurryBox(x, bottom, facing, i) {
+  const a = (FL.angles[i] * Math.PI) / 180, cx = x, cy = bottom - FL.chest;
+  const x0 = cx + facing * FL.from * Math.cos(a), y0 = cy - FL.from * Math.sin(a);
+  const x1 = cx + facing * FL.reach * Math.cos(a), y1 = cy - FL.reach * Math.sin(a);
+  const t = FL.thick / 2;
+  return {
+    left: Math.min(x0, x1) - t / 2, right: Math.max(x0, x1) + t / 2,
+    top: Math.min(y0, y1) - t, bottom: Math.max(y0, y1) + t,
+    line: { x0, y0, x1, y1 },
+  };
 }
 
 /**

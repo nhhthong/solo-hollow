@@ -76,6 +76,24 @@ test.describe('boss fight (M0)', () => {
     expect(await boss(page)).toMatchObject({ hp: 120, state: 'intro', done: [] });
   });
 
+  test('three chained J: the 3rd is the flurry, 5 fanned stabs that each land (D-44)', async ({ page }) => {
+    await page.keyboard.press('y'); // the beetle: 700 HP, no phase change in 70 damage (the dummy transforms at 90)
+    await page.keyboard.press('g');
+    await until(page, s => s.boss && s.boss.id === 'beetle' && s.boss.state === 'idle', null, 30000);
+    await page.evaluate(() => {
+      window.__ak.scene.god = true; window.__modes = new Set();
+      const sc = window.__ak.scene; sc.events.on('postupdate', () => window.__modes.add(sc.state.mode));
+    });
+    await park(page);
+    const hp0 = (await boss(page)).hp, id0 = (await state(page)).swingId;
+    for (let i = 1; i <= 3; i++) { // presses during a swing are kept and fire when it ends, so they chain
+      await page.keyboard.press('j');
+      await until(page, (s, n) => s.swingId >= n, id0 + i);
+    }
+    await until(page, s => s.mode !== 'flurry' && s.mode !== 'attack' && window.__modes.has('flurry'));
+    expect((await boss(page)).hp).toBe(hp0 - 70); // 2 swings + 5 stabs, 10 each
+  });
+
   test('losing shows the defeat screen; leaving gives the camera back', async ({ page }) => {
     await startDummy(page);
     await page.evaluate(() => window.__ak.scene.hit({ dmg: 999, sourceX: 0 }));
@@ -131,10 +149,12 @@ test.describe('boss 01 beetle', () => {
     const art = () => page.evaluate(() => { const sp = window.__boss.arena().sprite; return { vis: sp.visible, tex: sp.texture.key, anim: sp.anims.currentAnim?.key, w: sp.width }; });
     expect(await art()).toMatchObject({ vis: true, w: 460 });
     expect((await art()).anim).toMatch(/^boss\.beetle\.(idle|walk)$/);
-    await page.keyboard.press('Shift+Digit1'); // horn charge: wind-up, run, horn stuck in the wall
+    await page.keyboard.press('Shift+Digit1'); // horn charge: wind-up, run, horn stuck in the wall, then toppled (D-44)
     const anim = key => page.waitForFunction(k => window.__boss.arena().sprite.anims.currentAnim?.key === k, key, { timeout: 30000, polling: 30 });
     await anim('boss.beetle.charge_run');
     await anim('boss.beetle.wall_stuck');
+    await anim('boss.beetle.land_exposed');
+    expect((await boss(page)).flags.stunned).toBe(true);
   });
 
   test('its FX are sprites: shockwave at its feet, travelling waves, falling bark that bursts (D-40)', async ({ page }) => {

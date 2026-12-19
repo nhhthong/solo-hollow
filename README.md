@@ -6,7 +6,7 @@ Tests:
 - `npm test` — unit tests (game logic state machine + sprite-sheet scale/baseline regression), Vitest
 - `npm run test:e2e` — Playwright e2e in Chromium (`npx playwright install chromium` first, or set `CHROMIUM_PATH`)
 
-Controls: ←/→ or A/D move, ↑/W/Space jump, J attack, hold K to block.
+Controls: ←/→ or A/D move, ↑/W/Space jump, J attack, hold K to block. A J pressed during a swing fires as soon as it ends; the 3rd swing chained within 0.45 s is a flurry of 5 fanned stabs (10 each, `COMBO` in `src/logic.js`).
 Mobile: virtual gamepad (analog stick: left/right, push up to jump; buttons: jump, attack, shield). Landscape = fullscreen overlay.
 
 `assets/*.webp`: knight sheets (WebP q85), 260×300 frames (`assets/meta.json`), green screen removed, every sheet at the same character scale with feet on y=280. Frame counts are `SHEET_FRAMES` in `src/logic.js`: idle, attack, block, jump (6), run (6), land (3), hurt (3), stunned (4), grabbed (3), death (8). Rebuild idle/attack/block/jump with `python3 tools/knight_sheets.py <folder with ant_knight_{idle,attack,block,jump}.png>` and the others with `python3 tools/knight_anims.py <folder with ant_knight_{run,land,hurt,stunned,grabbed,death}.png>` (Pillow, numpy, scipy): they key the green, drop the ✦ watermark, cut each frame and match the idle scale and foot line.

@@ -21,7 +21,8 @@ function beetle(s, step, ctx) {
   switch (s.skill) {
     case 'hornCharge':
       if (t === 'dash') return 'charge_run';
-      if (s.flags.stuck || t === 'spawn' || t === 'recover') return 'wall_stuck';
+      if (s.flags.stuck || t === 'spawn') return 'wall_stuck';
+      if (s.flags.toppled || t === 'recover') return 'land_exposed'; // topples onto its back, stunned (D-44)
       return 'charge_windup';
     case 'hornScoop':
       if (t === 'dash') return 'scoop';
