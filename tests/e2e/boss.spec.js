@@ -432,7 +432,8 @@ test.describe('boss 05 firefly', () => {
   test('has its own sprites and abyss arena; the lamp and the eyes in the dark follow the sprite (D-56)', async ({ page }) => {
     await page.keyboard.press('p');
     await page.keyboard.press('g');
-    await until(page, s => s.boss && s.boss.id === 'firefly' && s.boss.state === 'idle', null, 30000);
+    await until(page, s => s.boss && s.boss.id === 'firefly' && s.boss.light); // drawn once; her first idle comes only after ~4 s of game time
+    await page.waitForFunction(() => window.__boss.arena().art.mark);
     expect(await page.evaluate(() => { const b = window.__ak.scene.backdrop; return [b.arena, b.layers.floor[0].texture.key]; })).toEqual(['firefly', 'abyss_floor']);
     expect(await page.evaluate(() => {
       const { art, overlay } = window.__boss.arena(), sp = art.sprite, { lamp } = art.mark;
