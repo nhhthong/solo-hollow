@@ -13,6 +13,11 @@ const startBoss = async (page, id) => {
   await until(page, s => s.boss && s.boss.state !== 'intro'); // not 'idle': the first skill may start in the same frame
   await page.evaluate(() => { window.__ak.scene.knight.god = true; });
 };
+// The boss makes no more moves: a slow machine can't have it run off between two steps of a test.
+const standStill = async page => {
+  await page.evaluate(() => { Object.defineProperty(window.__boss.arena().fight, 'idleUntil', { get: () => Infinity, set() {} }); });
+  await until(page, s => s.boss.state === 'idle');
+};
 
 test('a new player: Play opens the tutorial, which goes on as each move is used', async ({ page }) => {
   await openGame(page, '', null);
@@ -44,6 +49,7 @@ test('a new player: Play opens the tutorial, which goes on as each move is used'
 test('a perfect block costs nothing and the next stab hits three times as hard', async ({ page }) => {
   await openGame(page);
   await startBoss(page, 'dummy');
+  await standStill(page);
   await page.evaluate(() => {
     const { knight } = window.__ak.scene, boss = window.__boss.arena().fight.boss;
     knight.god = false; knight.sprite.x = 700; boss.x = 830;
@@ -71,9 +77,7 @@ test('a perfect block costs nothing and the next stab hits three times as hard',
 test('every slash lights up, and a landed one flashes; Reduce flashes dims both', async ({ page }) => {
   await openGame(page);
   await startBoss(page, 'dummy');
-  // the dummy stands still from here on
-  await page.evaluate(() => { Object.defineProperty(window.__boss.arena().fight, 'idleUntil', { get: () => Infinity, set() {} }); });
-  await until(page, s => s.boss.state === 'idle');
+  await standStill(page);
   const slash = far => page.evaluate(async miss => {
     const { scene } = window.__ak, { knight, juice } = scene, { boss } = window.__boss.arena().fight;
     const cueAlpha = [], add = juice.lights.add;
