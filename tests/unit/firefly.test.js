@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import firefly from '../../src/boss/defs/firefly.js';
-import { CODES, codeMs, codeLevel, flashStarts } from '../../src/boss/firefly.js';
+import { CODES, codeMs, codeLevel, flashStarts } from '../../src/boss/mechanics/firefly.js';
 import { validateDef, telegraphs, MIN_WINDUP, applyMutation } from '../../src/boss/bossLogic.js';
 import { createFight, tick, ARENA, startSkill, snapshot, segHitsRect } from '../../src/boss/fight.js';
 import { simulate, runSkill, countEv, knightRect } from './bossSim.js';

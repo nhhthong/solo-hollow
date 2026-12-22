@@ -52,15 +52,15 @@ function start(saved = {}) {
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     physics: { default: 'arcade', arcade: { gravity: { y: CONFIG.gravity } } },
     // Phaser caps each frame's delta to 1/60 s for panicMax frames after start and every focus/resume (default 120).
-    // Below 60 fps that is slow motion: 120 frames at 12 fps = 10 s at 0.2× speed. Keep only a few frames (D-41).
+    // Below 60 fps that is slow motion: 120 frames at 12 fps = 10 s at 0.2× speed. Keep only a few frames (F-6).
     fps: { panicMax: 3 },
     scene,
   });
   // Test hook used by the e2e suite.
-  window.__ak = { game, scene, touch, state: () => (scene.player ? scene.snapshot() : null) };
+  window.__ak = { game, scene, touch, state: () => (scene.knight ? scene.snapshot() : null) };
   window.__boss = { arena: () => scene.boss, snapshot: () => scene.boss?.snapshot() ?? null,
     start: (id, d) => scene.boss.start(id, d), stop: () => scene.boss.stop(), retry: () => scene.boss.retry() };
-  hot?.snapshot(() => (scene.player ? { x: Math.round(scene.player.x), y: Math.round(scene.player.y), hp: scene.hp } : {}));
+  hot?.snapshot(() => (scene.knight ? { x: Math.round(scene.knight.x), hp: scene.knight.hp } : {}));
 }
 
 // Boss menu, result overlay (HTML so it also works over the touch pad).

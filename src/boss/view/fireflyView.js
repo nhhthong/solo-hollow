@@ -1,7 +1,7 @@
 // Phaser drawing for boss 05 (greybox): the body, the darkness layer with holes of light (D-12), and
 // everything that glows, drawn above the darkness so telegraphs stay readable.
-import { TELE_COLORS } from './bossLogic.js';
-import { CODES } from './firefly.js';
+import { TELE_COLORS } from '../bossLogic.js';
+import { CODES } from '../mechanics/firefly.js';
 
 const DEPTH = { dark: 22.2, glow: 22.6 };
 const KINDS = new Set(['beam', 'mote', 'lure', 'blast', 'larva', 'trail', 'safe', 'flare']);
@@ -66,7 +66,7 @@ export class FireflyView {
       this.brush.setScale((r * 2) / 256).setAlpha(Math.min(1, k));
       rt.erase(this.brush, x - rt.x, y - rt.y);
     };
-    const lp = this.lampPos(s), p = sc.player.body;
+    const lp = this.lampPos(s), p = this.arena.knight.body;
     if (s.state !== 'dead') light(lp.x, lp.y, 400, lampK);
     light(p.center.x, p.center.y, 180, 1);
     for (const e of f.ents) {

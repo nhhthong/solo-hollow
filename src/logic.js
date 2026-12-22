@@ -171,7 +171,7 @@ export const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top 
 
 /**
  * World rect of the spear while the swing is active, else null.
- * prevMs: swing time at the previous frame, so a slow frame that jumps over the 80 ms window still hits.
+ * prevMs: swing time at the previous frame, so a slow frame that jumps over the window still hits.
  */
 export function attackBox(x, bottom, facing, swingMs, prevMs = swingMs) {
   const [a, b] = COMBAT.attackActive;

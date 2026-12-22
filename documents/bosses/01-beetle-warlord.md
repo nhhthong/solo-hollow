@@ -43,7 +43,7 @@ Bọ hung tê giác khổng lồ đứng 2 chân, lính gác già của rừng g
 - **Báo hiệu:** cào chân 2 lần, bụi sau gót, viền vàng. Hướng chốt ở cuối windup.
 - **Active:** cúi thấp (cao 160 px), lao **950 px/s** đến tường. Hitbox 200×160 sát sàn.
 - **Va tường:** shake 200 ms; 3 mảnh vỏ rơi ở x ngẫu nhiên (vùng cam 500 ms, hitbox 80×80, 12 dmg).
-- **Đỡ:** bị đẩy 150 px, nhận 20%.
+- **Đỡ:** bị đẩy 150 px, nhận 30%.
 - **Trừng phạt:** kẹt sừng 400 ms rồi ngã ngửa, choáng 3 s (D-44).
 
 ### S2 — Xúc Lật `hornScoop` (pry-and-flip)
