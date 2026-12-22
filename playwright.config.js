@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 const PORT = 4173;
 export default defineConfig({
-  timeout: 90_000, // software-rendered headless Chromium runs the game well below 60 fps
+  timeout: 180_000, // software-rendered headless Chromium runs the game well below 60 fps, and CI machines differ by 2x
   testDir: 'tests/e2e',
   fullyParallel: false,
   reporter: [['list']],

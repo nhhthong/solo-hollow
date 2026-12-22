@@ -60,11 +60,11 @@ test.describe('boss fight (M0)', () => {
     await park(page, 2000); // boss idle, out of the way
     await page.evaluate(() => { window.__boss.arena().fight.boss.x = 1700; });
     await page.keyboard.down('ArrowLeft');
-    await until(page, s => s.bodyLeft <= 0.5 && s.cameraX < 0.5, null, 30000);
+    await until(page, s => s.bodyLeft <= 0.5 && s.cameraX < 0.5, null, 60000);
     await page.keyboard.up('ArrowLeft');
     await until(page, s => s.boss.offscreen === 1);   // boss at 1700, view 0–1440: arrow on the right
     await page.keyboard.down('ArrowRight');
-    await until(page, s => s.bodyRight >= 1799.5 && s.cameraX > 359, null, 30000);
+    await until(page, s => s.bodyRight >= 1799.5 && s.cameraX > 359, null, 60000);
     await page.keyboard.up('ArrowRight');
     const s = await state(page);
     expect(s.cameraX + 1440 - s.bodyRight).toBeLessThanOrEqual(1); // touches the right screen edge
@@ -94,7 +94,7 @@ test.describe('boss fight (M0)', () => {
     }
     expect((await boss(page)).hp).toBe(hp0 - 10);
     await page.evaluate(() => window.__boss.arena().hurt(999));
-    await expect(page.locator('#result')).toBeVisible({ timeout: 30000 });
+    await expect(page.locator('#result')).toBeVisible({ timeout: 60000 });
     await expect(page.locator('#resTitle')).toHaveText('Victory');
     await page.click('#retry');
     await expect(page.locator('#result')).toBeHidden();
@@ -122,7 +122,7 @@ test.describe('boss fight (M0)', () => {
   test('losing shows the defeat screen; leaving gives the camera back', async ({ page }) => {
     await startDummy(page);
     await page.evaluate(() => window.__ak.scene.knight.hit({ dmg: 999, sourceX: 0 }));
-    await expect(page.locator('#result')).toBeVisible({ timeout: 30000 });
+    await expect(page.locator('#result')).toBeVisible({ timeout: 60000 });
     await expect(page.locator('#resTitle')).toHaveText('Defeat');
     await page.click('#leave');
     const s = await state(page);
@@ -164,7 +164,7 @@ test.describe('boss 01 beetle', () => {
     await expect(page.locator('[data-boss=beetle]')).toHaveText('Beetle Warlord');
     await page.click('[data-boss=beetle]');
     await until(page, s => s.boss && s.boss.id === 'beetle' && s.boss.maxHp === 700);
-    await until(page, s => s.boss.skill === 'stomp', null, 30000);
+    await until(page, s => s.boss.skill === 'stomp', null, 60000);
   });
 
   test('is drawn with its sprite sheets; the animation follows the skill (D-38)', async ({ page }) => {
@@ -175,7 +175,7 @@ test.describe('boss 01 beetle', () => {
     expect(await art()).toMatchObject({ vis: true, w: 460 });
     expect((await art()).anim).toMatch(/^boss\.beetle\.(idle|walk)$/);
     await page.keyboard.press('Shift+Digit1'); // horn charge: wind-up, run, horn stuck in the wall, then toppled (D-44)
-    const anim = key => page.waitForFunction(k => window.__boss.arena().art.sprite.anims.currentAnim?.key === k, key, { timeout: 30000, polling: 30 });
+    const anim = key => page.waitForFunction(k => window.__boss.arena().art.sprite.anims.currentAnim?.key === k, key, { timeout: 60000, polling: 30 });
     await anim('boss.beetle.charge_run');
     await anim('boss.beetle.wall_stuck');
     await anim('boss.beetle.land_exposed');
@@ -187,7 +187,7 @@ test.describe('boss 01 beetle', () => {
     await page.keyboard.press('g');
     await until(page, s => s.boss && s.boss.id === 'beetle' && s.boss.state === 'idle', null, 60000);
     await page.evaluate(() => { window.__ak.scene.knight.god = true; window.__boss.arena().setTimescale(0.5); });
-    const fx = (pred, arg) => page.waitForFunction(pred, arg, { timeout: 30000, polling: 30 });
+    const fx = (pred, arg) => page.waitForFunction(pred, arg, { timeout: 60000, polling: 30 });
     await page.keyboard.press('Shift+Digit3'); // stomp
     await fx(() => [...window.__boss.arena().art.oneShots].some(sp => sp.texture.key === 'boss.beetle.fx_shockwave'));
     await fx(() => { const a = window.__boss.arena(); return a.fight.ents.some(e => e.kind === 'wave')
@@ -198,7 +198,7 @@ test.describe('boss 01 beetle', () => {
       && [...a.art.fxSprites.values()].some(sp => sp.texture.key === 'boss.beetle.fx_bark'); });
     await fx(() => [...window.__boss.arena().art.oneShots].some(sp => sp.texture.key === 'boss.beetle.fx_bark'));
     // the greybox no longer draws them: no sprite is left behind once the ents are gone
-    await until(page, s => s.boss.state === 'idle' && !s.boss.ents.some(e => e.tag === 'bark' || e.kind === 'wave'), null, 30000);
+    await until(page, s => s.boss.state === 'idle' && !s.boss.ents.some(e => e.tag === 'bark' || e.kind === 'wave'), null, 60000);
     expect(await page.evaluate(() => window.__boss.arena().art.fxSprites.size)).toBe(0);
   });
 
@@ -218,7 +218,7 @@ test.describe('boss 01 beetle', () => {
     await page.keyboard.press('[');
     await expectSkill(6, 'pincerGrab');
     await expectSkill(7, 'grubBurst');
-    await until(page, s => s.boss.ents.some(e => e.kind === 'erupt'), null, 30000);
+    await until(page, s => s.boss.ents.some(e => e.kind === 'erupt'), null, 60000);
   });
 });
 
@@ -232,7 +232,7 @@ test.describe('boss 02 horsefly', () => {
     await expect(page.locator('[data-boss=horsefly]')).toHaveText('Horsefly Butcher');
     await page.click('[data-boss=horsefly]');
     await until(page, s => s.boss && s.boss.id === 'horsefly' && s.boss.maxHp === 600 && s.boss.y === 330);
-    await until(page, s => s.boss.skill === 'hammerSlam', null, 30000);
+    await until(page, s => s.boss.skill === 'hammerSlam', null, 60000);
     await until(page, s => s.boss.ents.some(e => e.tag === 'column'));
   });
 
@@ -251,7 +251,7 @@ test.describe('boss 02 horsefly', () => {
     await until(page, s => s.boss.ents.some(e => e.kind === 'mud'), null, 60000);
     await page.keyboard.press('[');
     await expectSkill(6, 'eggCeiling');
-    await until(page, s => s.boss.ents.some(e => e.kind === 'egg'), null, 30000);
+    await until(page, s => s.boss.ents.some(e => e.kind === 'egg'), null, 60000);
   });
 
   test('hovering, flying and unarmed sheets draw the boss at one size (I-9)', async ({ page }) => {
@@ -289,7 +289,7 @@ test.describe('boss 02 horsefly', () => {
     const drawn = await page.waitForFunction(() => {
       const a = window.__boss.arena();
       return a.fight.ents.some(e => e.attached && e.kind === 'body') && { cmds: a.ge.commandBuffer.length };
-    }, null, { timeout: 30000, polling: 30 });
+    }, null, { timeout: 60000, polling: 30 });
     expect(await drawn.jsonValue()).toEqual({ cmds: 0 });
   });
 
@@ -303,7 +303,7 @@ test.describe('boss 02 horsefly', () => {
     const art = () => page.evaluate(() => { const sp = window.__boss.arena().art.sprite; return { vis: sp.visible, anim: sp.anims.currentAnim?.key }; });
     expect(await art()).toMatchObject({ vis: true, anim: expect.stringMatching(/^boss\.horsefly\.(idle_hover|fly)$/) });
     await page.evaluate(() => { window.__ak.scene.knight.god = true; window.__boss.arena().setTimescale(0.5); });
-    const fx = pred => page.waitForFunction(pred, null, { timeout: 30000, polling: 30 });
+    const fx = pred => page.waitForFunction(pred, null, { timeout: 60000, polling: 30 });
     await page.keyboard.press('Shift+Digit1'); // hammer slam: wind-up, shockwave at the hammer
     await fx(() => window.__boss.arena().art.sprite.anims.currentAnim?.key === 'boss.horsefly.slam_windup');
     await fx(() => [...window.__boss.arena().art.oneShots].some(sp => sp.texture.key === 'boss.horsefly.fx_shockwave'));
@@ -325,7 +325,7 @@ test.describe('boss 03 frog', () => {
     await expect(page.locator('[data-boss=frog]')).toHaveText('Frog Ronin');
     await page.click('[data-boss=frog]');
     await until(page, s => s.boss && s.boss.id === 'frog' && s.boss.maxHp === 650);
-    await until(page, s => s.boss.skill === 'stillStance' && s.boss.tele === 'counter', null, 30000);
+    await until(page, s => s.boss.skill === 'stillStance' && s.boss.tele === 'counter', null, 60000);
   });
 
   test('every skill can be forced and runs (S1–S7), the rain starts', async ({ page }) => {
@@ -334,16 +334,16 @@ test.describe('boss 03 frog', () => {
     await until(page, s => s.boss && s.boss.id === 'frog');
     const expectSkill = async (n, id) => {
       await page.keyboard.press(`Shift+Digit${n}`);
-      await until(page, (s, id) => s.boss.skill === id, id, 30000);
+      await until(page, (s, id) => s.boss.skill === id, id, 60000);
     };
     for (const [n, id] of [[1, 'iaidoFlash'], [2, 'tongueLash'], [3, 'leapPlunge'], [4, 'stillStance'], [5, 'tripleCombo']]) await expectSkill(n, id);
     await page.keyboard.press(']');
     await page.keyboard.press('4'); // phase 4: S6 and S7 join
     await until(page, s => s.boss.done.length === 3, null, 60000);
     await expectSkill(6, 'croakWave');
-    await until(page, s => s.boss.flags.rain || s.boss.state === 'stagger', null, 30000);
+    await until(page, s => s.boss.flags.rain || s.boss.state === 'stagger', null, 60000);
     await expectSkill(7, 'poisonRain');
-    await until(page, s => s.boss.ents.some(e => e.kind === 'glob' || e.kind === 'puddle'), null, 30000);
+    await until(page, s => s.boss.ents.some(e => e.kind === 'glob' || e.kind === 'puddle'), null, 60000);
     await page.keyboard.press('[');
   });
 
@@ -355,7 +355,7 @@ test.describe('boss 03 frog', () => {
       .toEqual(['frog', 'shrine_floor', false]);
     expect(await page.evaluate(() => { const a = window.__boss.arena().art; return [a.sprite.visible, a.sprite.texture.key.split('.')[1]]; })).toEqual([true, 'frog']);
     await page.keyboard.press('Shift+Digit2');
-    await page.waitForFunction(() => [...window.__boss.arena().art.fxSprites.values()].some(sp => sp.texture.key === 'boss.frog.fx_tongue' && sp.reel?.displayWidth > 60), null, { timeout: 30000 });
+    await page.waitForFunction(() => [...window.__boss.arena().art.fxSprites.values()].some(sp => sp.texture.key === 'boss.frog.fx_tongue' && sp.reel?.displayWidth > 60), null, { timeout: 60000 });
   });
 });
 
@@ -371,7 +371,7 @@ test.describe('boss 04 wasp', () => {
     await page.click('#closePanel');
     await page.keyboard.press('o');
     await until(page, s => s.boss && s.boss.id === 'wasp' && s.boss.maxHp === 550);
-    await until(page, s => s.boss.ents.some(e => e.kind === 'needle'), null, 30000);
+    await until(page, s => s.boss.ents.some(e => e.kind === 'needle'), null, 60000);
   });
 
   test('every skill can be forced and runs (S1–S7); clones split, nests grow at 25%', async ({ page }) => {
@@ -380,15 +380,15 @@ test.describe('boss 04 wasp', () => {
     await until(page, s => s.boss && s.boss.id === 'wasp');
     const expectSkill = async (n, id) => {
       await page.keyboard.press(`Shift+Digit${n}`);
-      await until(page, (s, id) => s.boss.skill === id, id, 30000);
+      await until(page, (s, id) => s.boss.skill === id, id, 60000);
     };
     for (const [n, id] of [[1, 'stingerFan'], [2, 'diveSting'], [3, 'smokeVanish'], [5, 'venomMist']]) await expectSkill(n, id);
     await expectSkill(4, 'cloneDive');
-    await until(page, s => s.boss.ents.filter(e => e.kind === 'clone').length === 2, null, 30000);
+    await until(page, s => s.boss.ents.filter(e => e.kind === 'clone').length === 2, null, 60000);
     await page.keyboard.press(']');
     await page.keyboard.press('4'); // phase 4: S6 and S7 join, nests grow
     await until(page, s => s.boss.done.length === 3, null, 60000);
-    await until(page, s => s.boss.ents.filter(e => e.kind === 'nest').length === 2, null, 30000);
+    await until(page, s => s.boss.ents.filter(e => e.kind === 'nest').length === 2, null, 60000);
     await expectSkill(6, 'alarmMark');
     await expectSkill(7, 'parasiteSting');
     await page.keyboard.press('[');
@@ -409,7 +409,7 @@ test.describe('boss 05 firefly', () => {
     await page.click('[data-boss=firefly]');
     await until(page, s => s.boss && s.boss.id === 'firefly' && s.boss.maxHp === 600);
     await until(page, s => s.boss.light && s.boss.light.ambient < 1);
-    await until(page, s => s.boss.ents.some(e => e.kind === 'beam'), null, 30000);
+    await until(page, s => s.boss.ents.some(e => e.kind === 'beam'), null, 60000);
   });
 
   test('every skill can be forced and runs (S1–S7); the lights go out', async ({ page }) => {
@@ -418,15 +418,15 @@ test.describe('boss 05 firefly', () => {
     await until(page, s => s.boss && s.boss.id === 'firefly');
     const expectSkill = async (n, id) => {
       await page.keyboard.press(`Shift+Digit${n}`);
-      await until(page, (s, id) => s.boss.skill === id, id, 30000);
+      await until(page, (s, id) => s.boss.skill === id, id, 60000);
     };
     for (const [n, id] of [[1, 'coldBeams'], [2, 'syncSwarm'], [3, 'lanternDash'], [4, 'lureLights'], [5, 'glowworms']]) await expectSkill(n, id);
-    await until(page, s => s.boss.ents.some(e => e.kind === 'larva'), null, 30000);
+    await until(page, s => s.boss.ents.some(e => e.kind === 'larva'), null, 60000);
     await page.keyboard.press(']');
     await page.keyboard.press('4');
     await until(page, s => s.boss.done.length === 3, null, 60000);
     await page.keyboard.press('Shift+Digit6'); // S6 is one instant step: watch the lights, not the skill
-    await until(page, s => s.boss.light.dark, null, 30000);
+    await until(page, s => s.boss.light.dark, null, 60000);
     await expectSkill(7, 'toxicBlood');
     await page.keyboard.press('[');
   });
@@ -443,6 +443,6 @@ test.describe('boss 05 firefly', () => {
       return [sp.visible, overlay.lamp.visible, overlay.lamp.texture.key, overlay.lamp.frame.name === lamp[2], Math.abs(Math.abs(overlay.lamp.x - sp.x) - Math.abs(lamp[0])) < 1];
     })).toEqual([true, true, 'boss.firefly.fx_lamp', true, true]);
     await page.keyboard.press('Shift+Digit2');
-    await page.waitForFunction(() => [...window.__boss.arena().art.fxSprites.values()].some(sp => sp.texture.key === 'boss.firefly.fx_mote'), null, { timeout: 30000 });
+    await page.waitForFunction(() => [...window.__boss.arena().art.fxSprites.values()].some(sp => sp.texture.key === 'boss.firefly.fx_mote'), null, { timeout: 60000 });
   });
 });

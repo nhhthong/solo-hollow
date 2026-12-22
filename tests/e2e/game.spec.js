@@ -307,8 +307,8 @@ test.describe('Ant Knight', () => {
     expect(s).toMatchObject({ guardBroken: true, mode: 'hurt' });
     await until(page, (s, x0) => s.x < x0 - 150 && s.mode === 'stunned', x0); // knocked away from the hit, dazed
     expect((await state(page)).anim).toBe('stunned');
-    await until(page, s => s.mode === 'idle' || s.mode.startsWith('block'), null, 30000);
-    await until(page, s => !s.guardBroken && s.guard === 100, null, 30000);   // refilled
+    await until(page, s => s.mode === 'idle' || s.mode.startsWith('block'), null, 60000);
+    await until(page, s => !s.guardBroken && s.guard === 100, null, 60000);   // refilled
     await until(page, s => s.mode === 'blockHold');                          // K still held: shield back up
     await page.keyboard.up('k');
   });
