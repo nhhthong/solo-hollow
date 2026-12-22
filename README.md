@@ -1,95 +1,68 @@
 # Ant Knight
 
-Small knight. Giant bugs. Carry what you beat.
+**Small knight. Giant bugs. Carry what you beat.**
 
-A 2D boss-fighting game for the browser. You are an ant with a needle spear and a leaf shield, and everything else in the ruins is bigger than you. Block at the last moment and your next stab does triple damage. Beat a boss and you carry a piece of it into the next fight, the way an ant would. Built with [Phaser 3](https://phaser.io) and plain ES modules, with no build step.
+A 2D boss-fighting game for the browser, on a computer or a phone, in English or Vietnamese. Nothing to install.
 
-**[Play the demo](https://nhhthong.github.io/solo-hollow/)** on a computer or a phone, in English or Vietnamese.
+### ▶ [Play now](https://nhhthong.github.io/solo-hollow/)
 
-![The knight slashing at the Horsefly Butcher in the Drowned Marsh](docs/images/fight.jpg)
+[![The ant knight's golden riposte lands on the Horsefly Butcher](docs/images/fight.jpg)](https://nhhthong.github.io/solo-hollow/)
 
-## Controls
+| Touch controls | Bosses, records and trophies |
+|---|---|
+| ![A slash lands on the Beetle Warlord, with the touch controls on screen](docs/images/phone.jpg) | ![The menu: six fights, three difficulties, the trophy you carry](docs/images/menu.jpg) |
+
+## How to play
 
 | Action | Keyboard | Touch |
 |---|---|---|
 | Move | `←` `→` or `A` `D` | stick left or right |
-| Jump | `↑`, `W` or `Space` | stick up, or the arrow button |
-| Stab | `J`, three in a row for a flurry | spear button |
+| Jump | `↑`, `W` or `Space` | stick up or arrow button |
+| Stab | `J` | spear button |
 | Block | hold `K` | hold the leaf button |
-| Perfect block | raise the shield just before a hit lands | the same |
 
-The first fight, a straw dummy, teaches all of these. Turn the phone sideways to play full screen.
+- **Flurry:** the third stab in a row becomes five.
+- **Perfect block:** raise the shield just before a hit lands. You take no damage, and your next stab does triple.
+- **Trophies:** each boss you beat leaves you a power. You carry one at a time.
 
-![Touch controls on a phone](docs/images/phone.jpg)
+The first fight teaches the moves.
 
-## Bosses and trophies
+## Bosses
 
-Each boss has four phases, its own trick and a trophy. You carry one trophy at a time; choose it under **Bosses**.
+| Boss | Watch for | Trophy |
+|---|---|---|
+| Beetle Warlord | a charge that gets its horn stuck in the wall | blocking costs half the guard |
+| Horsefly Butcher | a lance that makes you bleed, mud that slows you | a riposte heals 8 HP |
+| Frog Ronin | a dash 300 ms after the blade glints | the first stab after a pause does double |
+| Wasp Shinobi | clones: only the real one casts a shadow | jump again in the air |
+| Firefly Matriarch | darkness, and a lamp that flashes the next attack | survive one killing blow a fight |
 
-| Boss | What to watch for | Trophy | Art |
-|---|---|---|---|
-| Straw Dummy | Nothing: it is there to train on | none | greybox |
-| Beetle Warlord | Its charge gets the horn stuck in the wall | Horn Guard: blocking costs half the guard | sprites |
-| Horsefly Butcher | Its lance makes you bleed, its mud slows you | Blood Needle: a riposte heals 8 | sprites, own arena |
-| Frog Ronin | The dash comes 300 ms after the blade glints | Ronin's Patience: the first stab after a pause does double | greybox |
-| Wasp Shinobi | Only the real one casts a shadow | Paper Wings: jump again in the air | greybox |
-| Firefly Matriarch | The arena goes dark; read the lamp's flashes | Last Lamp: survive one killing blow a fight | greybox |
+The frog, wasp and firefly are fully playable but still drawn as simple shapes.
 
-A greybox boss is fully playable and drawn as simple shapes until its art is made.
+If flashing lights bother you, turn on **Reduce flashes** in the menu.
 
-The game keeps your best time and rank for each boss and difficulty in the browser. **Reduce flashes** dims the hit lights and replaces the firefly's flashes with steady light and symbols.
+## Development
 
-## Run it locally
-
-You need Node.js 18 or newer.
+Built with [Phaser 3](https://phaser.io) and plain ES modules, with no build step. You need Node.js 18 or newer.
 
 ```bash
 npm install
-npm run serve    # http://127.0.0.1:4173
+npm run serve      # http://127.0.0.1:4173
+npm test           # unit tests
+npm run test:e2e   # the game in Chromium; first run: npx playwright install chromium
 ```
 
-Phaser itself comes from a CDN (a second one if the first fails), so the page needs a connection.
+Every push to `main` runs the unit tests and publishes the game to GitHub Pages.
 
-## Test
-
-```bash
-npm test                           # unit tests: rules, bosses, sprite sheets (Vitest)
-npx playwright install chromium    # once
-npm run test:e2e                   # the real game in Chromium (Playwright)
-```
-
-Set `CHROMIUM_PATH` to use a Chromium you already have.
-
-## Find your way in the code
-
-| Path | Holds |
+| Read | For |
 |---|---|
-| `src/logic.js`, `src/swing.js`, `src/hpbar.js` | the knight's rules and all tuning numbers, no Phaser |
-| `src/trophies.js`, `src/progress.js`, `src/lang.js` | trophies, the player's save, every text in both languages, no Phaser |
-| `src/boss/` | the boss simulation: loop, `mechanics/`, one file per boss in `defs/` |
-| `src/boss/view/`, `src/boss/art/` | how a fight is drawn |
-| `src/scene.js` | wires the knight, input, HUD and backdrop together |
-| `src/juice.js`, `src/fx.js`, `src/sound.js` | what a moment feels like: lights, freezes, sound |
-| `src/menu.js`, `src/pad.js`, `src/style.css` | the HTML around the canvas: menu, touch controls |
-| `src/tutorial.js` | the first fight |
-| `tests/` | `unit/` and `e2e/` |
-| `tools/` | Python scripts that turn raw art into sprite sheets |
-
-More detail:
-
-- [Gameplay and tuning](docs/gameplay.md): combat rules, health bar, dev keys, adding a boss
-- [Art pipeline](docs/art.md): sprite sheets, parallax layers, how to rebuild them
-- [Boss designs](documents/bosses/README.md) (Vietnamese)
-- [Architecture decisions](docs/adr/) and the [glossary](GLOSSARY.md)
-
-## Deploy
-
-Every push to `main` runs the unit tests, then publishes the game through `.github/workflows/pages.yml`. The repository's **Settings → Pages → Source** must be set to **GitHub Actions** once.
+| [Gameplay and tuning](docs/gameplay.md) | combat rules, dev keys, adding a boss |
+| [Code layout](CLAUDE.md#5-architecture--code-quality) | what each file and folder holds |
+| [Art pipeline](docs/art.md) | rebuilding the sprite sheets |
+| [Boss designs](documents/bosses/README.md), [decisions](docs/adr/), [glossary](GLOSSARY.md) | the full rules and reasons, in Vietnamese |
 
 ## Credits
 
-The slash and hit lights are made from [Kenney's Particle Pack](https://kenney.nl/assets/particle-pack) (CC0).
-
-The menu fonts are [Alegreya SC](https://github.com/huertatipografica/Alegreya) and [Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans) by Huerta Tipográfica, under the SIL Open Font License ([copy](assets/fonts/OFL.txt)).
-
-`.claude/skills/` holds a copy of the Claude Code skills from [nhhthong/skills](https://github.com/nhhthong/skills); see [SOURCE.md](.claude/skills/SOURCE.md) for the commit and how to update.
+- Slash and hit lights: [Kenney's Particle Pack](https://kenney.nl/assets/particle-pack), CC0
+- Menu fonts: [Alegreya](https://github.com/huertatipografica/Alegreya) by Huerta Tipográfica, [SIL OFL](assets/fonts/OFL.txt)
+- Claude Code skills in `.claude/skills/`: [nhhthong/skills](https://github.com/nhhthong/skills), see [SOURCE.md](.claude/skills/SOURCE.md)
