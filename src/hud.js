@@ -179,7 +179,8 @@ export class KnightHud {
     const cx = Math.max(0, barH / 2 - sx);
     this.sheen.setX(barX + sx).setCrop(cx, 0, Math.max(0, Math.min(band, this.fillW - sx) - cx), barH);
     this.edge.setX(barX + this.fillW).setVisible(this.fillW > 2 && this.fillW < barW - 2).setAlpha(0.55 + 0.45 * look.flash);
-    this.text.setText(`${Math.ceil(hp)} / ${max}`).setScale(look.pop)
-      .setColor(look.low ? '#ffd2c8' : '#fff4ea');
+    this.text.setText(`${Math.ceil(hp)} / ${max}`).setScale(look.pop);
+    const color = look.low ? '#ffd2c8' : '#fff4ea';
+    if (this.text.style.color !== color) this.text.setColor(color); // setColor redraws and uploads the text every call
   }
 }

@@ -30,6 +30,31 @@ test.describe('boss fight (M0)', () => {
     await until(page, s => s.boss.state === 'skill' && s.boss.tele === 'normal');
   });
 
+  test('the menu pauses the game and closes without starting a fight', async ({ page }) => {
+    const paused = () => page.evaluate(() => window.__ak.scene.scene.isPaused());
+    await page.click('#bossBtn');
+    await expect(page.locator('#panel')).toBeVisible();
+    await expect.poll(paused).toBe(true);
+    await page.click('#closePanel');
+    await expect(page.locator('#panel')).toBeHidden();
+    await expect.poll(paused).toBe(false);
+    expect((await state(page)).boss).toBeFalsy();
+  });
+
+  test("a boss's art loads when its first fight starts, not with the page", async ({ page }) => {
+    const has = () => page.evaluate(() => ['boss.beetle.idle', 'boss.horsefly.fly', 'marsh_back'].map(k => window.__ak.game.textures.exists(k)));
+    expect(await has()).toEqual([false, false, false]);
+    await page.click('#bossBtn');
+    await page.click('[data-boss=horsefly]');
+    await until(page, s => s.boss && s.boss.id === 'horsefly');
+    expect(await has()).toEqual([false, true, true]);
+    await expect(page.locator('#loading')).toBeHidden();
+    // Changing to a boss that still has to load ends the old fight first; the last pick wins.
+    const during = await page.evaluate(() => { window.__boss.start('beetle'); const old = window.__ak.state().boss; window.__boss.start('dummy'); return old; });
+    expect(during).toBeFalsy();
+    await until(page, s => s.boss && s.boss.id === 'dummy');
+  });
+
   test('in a fight the knight still reaches both room edges; a boss out of view gets an edge arrow', async ({ page }) => {
     await startDummy(page);
     await park(page, 2000); // boss idle, out of the way
@@ -230,6 +255,8 @@ test.describe('boss 02 horsefly', () => {
   });
 
   test('hovering, flying and unarmed sheets draw the boss at one size (I-9)', async ({ page }) => {
+    await page.keyboard.press('u'); // its art loads with the fight
+    await until(page, s => s.boss && s.boss.id === 'horsefly');
     // Largest pale skull over each sheet's frames (frames where the scarf hides part of it don't count).
     const head = await page.evaluate(() => Object.fromEntries(['idle_hover', 'fly', 'unarmed_hover'].map(n => {
       const tex = window.__ak.scene.textures.get(`boss.horsefly.${n}`), img = tex.getSourceImage();

@@ -18,6 +18,8 @@ export class MainScene extends Phaser.Scene {
   }
 
   preload() {
+    this.load.on('progress', p => this.opts.onProgress?.(p)); // also while a boss's art loads (arena.js)
+    this.load.on('complete', () => this.opts.onProgress?.(1));
     Knight.preload(this);
     Backdrop.preload(this);
     BossArt.preload(this);

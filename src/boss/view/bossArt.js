@@ -7,17 +7,21 @@ import { BOSS_ART, artPath, pickAnim, animConfigs, fxConfigs, entArt, eventFx, p
 const fxY = (e, m) => (m.originY > 0.6 ? e.y + e.h / 2 : m.originY < 0.3 ? e.y - e.h / 2 : e.y);
 
 export class BossArt {
-  /** Manifest first, then its sheets (README §2.2). */
+  /** The manifests only (README §2.2); a boss's sheets load when its fight starts. */
   static preload(scene) {
-    for (const id of BOSS_ART) {
-      const key = `boss.${id}.manifest`;
-      const sheet = (name, m) => scene.load.spritesheet(`boss.${id}.${name}`, artPath(id, `${name}.webp`), { frameWidth: m.frameWidth, frameHeight: m.frameHeight });
-      scene.load.once(`filecomplete-json-${key}`, (k, type, m) => {
-        for (const name of Object.keys(m.sheets)) sheet(name, m);
-        for (const [name, fx] of Object.entries(m.fx ?? {})) sheet(`fx_${name}`, fx);
-      });
-      scene.load.json(key, artPath(id, 'manifest.json'));
-    }
+    for (const id of BOSS_ART) scene.load.json(`boss.${id}.manifest`, artPath(id, 'manifest.json'));
+  }
+
+  /** Queue boss `id`'s sheets, unless they are there already or it has no art. */
+  static queue(scene, id) {
+    const m = scene.cache.json.get(`boss.${id}.manifest`);
+    if (!m) return;
+    const sheet = (name, { frameWidth, frameHeight }) => {
+      const key = `boss.${id}.${name}`;
+      if (!scene.textures.exists(key)) scene.load.spritesheet(key, artPath(id, `${name}.webp`), { frameWidth, frameHeight });
+    };
+    for (const name of Object.keys(m.sheets)) sheet(name, m);
+    for (const [name, fx] of Object.entries(m.fx ?? {})) sheet(`fx_${name}`, fx);
   }
 
   /** depth: { boss, ents } */
@@ -30,7 +34,7 @@ export class BossArt {
     this.oneShots = new Set();
     this.seen = new Set();      // entities drawn this frame
     this.manifest = null;       // of the current boss; null: it has no art
-    this.buildAnims();
+    this.manifests = {};        // of every boss whose art has loaded
   }
 
   /** Is the current boss drawn with sprites? */
@@ -39,6 +43,7 @@ export class BossArt {
   /** Switch to boss `id` (null: none). */
   select(id) {
     this.id = id;
+    if (id && !this.manifests[id]) this.buildAnims(id);
     this.manifest = this.manifests[id] ?? null;
     this.clearFx();
     this.memo = { x: null, skill: null, held: false };
@@ -55,20 +60,15 @@ export class BossArt {
     if (ev) this.playOnce(ev.fx, x, y);
   }
 
-  /** Animations for every boss whose art loaded (manifest + sheets). */
-  buildAnims() {
-    const sc = this.scene;
-    this.manifests = {};
-    for (const id of BOSS_ART) {
-      const m = sc.cache.json.get(`boss.${id}.manifest`);
-      if (!m || !Object.keys(m.sheets).every(n => sc.textures.exists(`boss.${id}.${n}`))) continue;
-      const fx = Object.keys(m.fx ?? {}).every(n => sc.textures.exists(`boss.${id}.fx_${n}`)) ? fxConfigs(id, m) : [];
-      for (const a of [...animConfigs(id, m), ...fx]) {
-        if (sc.anims.exists(a.key)) continue;
-        sc.anims.create({ key: a.key, frames: sc.anims.generateFrameNumbers(a.texture, { start: a.start, end: a.end }), frameRate: a.rate, repeat: a.repeat });
-      }
-      this.manifests[id] = fx.length ? m : { ...m, fx: undefined };
+  /** Animations of boss `id`, once its art has loaded (manifest + sheets). */
+  buildAnims(id) {
+    const sc = this.scene, m = sc.cache.json.get(`boss.${id}.manifest`);
+    if (!m || !Object.keys(m.sheets).every(n => sc.textures.exists(`boss.${id}.${n}`))) return;
+    const fx = Object.keys(m.fx ?? {}).every(n => sc.textures.exists(`boss.${id}.fx_${n}`)) ? fxConfigs(id, m) : [];
+    for (const a of [...animConfigs(id, m), ...fx]) {
+      sc.anims.create({ key: a.key, frames: sc.anims.generateFrameNumbers(a.texture, { start: a.start, end: a.end }), frameRate: a.rate, repeat: a.repeat });
     }
+    this.manifests[id] = fx.length ? m : { ...m, fx: undefined };
   }
 
   /**

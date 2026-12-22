@@ -2,6 +2,7 @@
 // it each frame through its parts: sprite art where the boss has it, greybox shapes otherwise, HUD, effects on the knight.
 import { createFight, tick, snapshot, damageBoss } from '../fight.js';
 import { byId } from '../defs/index.js';
+import { Backdrop } from '../../backdrop.js';
 import { BossArt } from './bossArt.js';
 import { BossHud } from './bossHud.js';
 import { KnightFx } from './knightFx.js';
@@ -20,6 +21,7 @@ export class BossArena {
     this.scene = scene;
     this.knight = knight;
     this.fight = null;
+    this.pending = null; // the fight waiting for its art
     this.result = null;
     this.reduceFlashes = false; // flash codes as a steady lamp + symbol (settings checkbox)
     this.timescale = 1;
@@ -43,10 +45,24 @@ export class BossArena {
   /** How the fight slows the knight ({ speed, jump }), if it does. */
   get slow() { return this.fight?.slow; }
 
-  /** Start (or restart) a fight: the whole room is the arena and the camera keeps following the knight (D-35). */
+  /** Start (or restart) a fight, after loading the boss's art if this is its first one. The last call wins. */
   start(id, difficulty = 'hard', seed = Date.now() % 100000) {
-    const def = byId(id);
+    const def = byId(id), { load } = this.scene;
     if (!def) return false;
+    BossArt.queue(this.scene, id);
+    Backdrop.queue(this.scene, id);
+    if (!load.list.size && !load.isLoading()) { this.begin(def, difficulty, seed); return true; }
+    if (this.active) this.stop(); // don't let the old boss hit behind the loading bar
+    const begin = this.pending = () => { if (this.pending === begin) this.begin(def, difficulty, seed); };
+    load.once('complete', begin);
+    if (!load.isLoading()) load.start();
+    return true;
+  }
+
+  /** The whole room is the arena and the camera keeps following the knight (D-35). */
+  begin(def, difficulty, seed) {
+    const { id } = def;
+    this.pending = null;
     this.id = id; this.difficulty = difficulty;
     this.fight = createFight(def, { seed, difficulty });
     this.result = null;
@@ -56,13 +72,12 @@ export class BossArena {
     this.knight.reset(500);
     this.scene.followKnight();
     this.scene.events.emit('bossStart', { id, difficulty });
-    return true;
   }
 
   /** Leave the fight and give the room back. */
   stop() {
     const sc = this.scene, k = this.knight;
-    this.fight = null; this.result = null;
+    this.fight = null; this.result = null; this.pending = null;
     this.setOverlay(null);
     this.g.clear(); this.ge.clear(); this.hitboxes.g.clear();
     this.art.select(null);
