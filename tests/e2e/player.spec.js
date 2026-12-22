@@ -8,15 +8,14 @@ const winNow = page => page.evaluate(() => {
   arena.fight.done = [75, 50, 25]; // no phase changes on the way
   arena.hurt(9999);
 });
+
+// The boss never leaves idle: a slow machine can't have it run off between two steps of a test.
 const startBoss = async (page, id) => {
   await page.evaluate(b => { window.__boss.start(b, 'normal'); }, id);
-  await until(page, s => s.boss && s.boss.state !== 'intro'); // not 'idle': the first skill may start in the same frame
-  await page.evaluate(() => { window.__ak.scene.knight.god = true; });
-};
-// The boss makes no more moves: a slow machine can't have it run off between two steps of a test.
-const standStill = async page => {
+  await page.waitForFunction(() => window.__boss.arena().fight);
   await page.evaluate(() => { Object.defineProperty(window.__boss.arena().fight, 'idleUntil', { get: () => Infinity, set() {} }); });
-  await until(page, s => s.boss.state === 'idle');
+  await until(page, s => s.boss?.state === 'idle');
+  await page.evaluate(() => { window.__ak.scene.knight.god = true; });
 };
 
 test('a new player: Play opens the tutorial, which goes on as each move is used', async ({ page }) => {
@@ -31,7 +30,8 @@ test('a new player: Play opens the tutorial, which goes on as each move is used'
   const cue = (type, data) => page.evaluate(([t, d]) => window.__ak.scene.events.emit('cue', t, d), [type, data]);
   const first = 'Move with ← →, jump with ↑';
   await page.waitForTimeout(1500);
-  await expect(hint).toHaveText(first); // the dummy waits: no charge pushes the knight along
+  expect((await state(page)).boss.state).toBe('idle'); // no charge before the shield is taught
+  await expect(hint).toHaveText(first);
   await page.keyboard.down('ArrowLeft');
   await expect(hint).not.toHaveText(first);
   await page.keyboard.up('ArrowLeft');
@@ -49,7 +49,6 @@ test('a new player: Play opens the tutorial, which goes on as each move is used'
 test('a perfect block costs nothing and the next stab hits three times as hard', async ({ page }) => {
   await openGame(page);
   await startBoss(page, 'dummy');
-  await standStill(page);
   await page.evaluate(() => {
     const { knight } = window.__ak.scene, boss = window.__boss.arena().fight.boss;
     knight.god = false; knight.sprite.x = 700; boss.x = 830;
@@ -77,7 +76,6 @@ test('a perfect block costs nothing and the next stab hits three times as hard',
 test('every slash lights up, and a landed one flashes; Reduce flashes dims both', async ({ page }) => {
   await openGame(page);
   await startBoss(page, 'dummy');
-  await standStill(page);
   const slash = far => page.evaluate(async miss => {
     const { scene } = window.__ak, { knight, juice } = scene, { boss } = window.__boss.arena().fight;
     const cueAlpha = [], add = juice.lights.add;

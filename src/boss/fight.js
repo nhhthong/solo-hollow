@@ -234,7 +234,7 @@ export function tick(f, dt, input) {
   const b = f.boss;
 
   if (b.state !== 'dead') {
-    if (b.state === 'intro' && f.t >= b.until) { b.state = 'idle'; f.idleUntil = f.t; }
+    if (b.state === 'intro' && f.t >= b.until) { b.state = 'idle'; f.idleUntil = Math.max(f.idleUntil, f.t); } // later: the tutorial holds it still
     if (b.state === 'stagger' && f.t >= b.until) {
       if (f.def.swarm) endSwarm(f);
       b.state = 'idle';
