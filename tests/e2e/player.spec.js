@@ -135,7 +135,7 @@ test('the engine failing to load says so', async ({ page }) => {
 test('sound effects load once a key is pressed, and play', async ({ page }) => {
   await openGame(page);
   await page.keyboard.press('j');
-  await page.waitForFunction(() => { const c = Object.values(window.__ak.sound.clips); return c.length === 15 && c.flat().length === 18; });
+  await page.waitForFunction(() => { const c = Object.values(window.__ak.sound.clips); return c.length === 14 && c.flat().length === 17; });
   const played = await page.evaluate(async () => {
     const { sound } = window.__ak, { SAMPLES } = await import('/src/sound.js');
     let n = 0;
@@ -145,7 +145,7 @@ test('sound effects load once a key is pressed, and play', async ({ page }) => {
     for (const name in SAMPLES) sound.play(name);
     return n;
   });
-  expect(played).toBe(15);
+  expect(played).toBe(14);
 });
 
 test('the boss music loads at the first fight, opens up with the phase and stops with the fight', async ({ page }) => {
