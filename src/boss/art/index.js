@@ -4,6 +4,7 @@
 import beetle from './beetle.js';
 import horsefly from './horsefly.js';
 import frog from './frog.js';
+import firefly from './firefly.js';
 
 /**
  * Each entry:
@@ -13,10 +14,10 @@ import frog from './frog.js';
  *   frame?: fixed frame instead of playing the anim, flipX, rot?: radians, endFx?: one-shot where it ends, tile?,
  *   reel?: { fx, x, y } = a strip stretched to the sprite from this point of the boss (from its feet, facing right) }.
  *   The art faces right.
- * events: { fight event: one-shot FX played at the boss's feet }. phaseTints: light tint per phase (diegetic HP).
+ * events: { fight event: one-shot FX played at the boss's feet, or { fx, body: true }: thrown from its body at the knight }. phaseTints: light tint per phase (diegetic HP).
  * glint?: { x, y } from its feet, facing right: where the blade flashes on the 'glint' event.
  */
-const ART = { beetle, horsefly, frog };
+const ART = { beetle, horsefly, frog, firefly };
 
 export const BOSS_ART = Object.keys(ART);
 
@@ -28,10 +29,10 @@ export const pickAnim = (id, s, step, ctx = {}) => ART[id]?.pickAnim(s, step, { 
 /** FX sprite spec for entity e of boss `id`, or null when it has none (draw the greybox). */
 export const entArt = (id, e) => ART[id]?.entArt(e) ?? null;
 
-/** One-shot FX for a fight event: { fx } (played at the boss's feet) or null. */
+/** One-shot FX for a fight event: { fx, body? } or null (contract above). */
 export function eventFx(id, type) {
   const fx = ART[id]?.events[type];
-  return fx ? { fx } : null;
+  return typeof fx === 'string' ? { fx } : fx ?? null;
 }
 
 /** Where boss `id`'s blade glints, or undefined. */
@@ -71,6 +72,12 @@ const FX_ANIMS = {
   sound: { rate: 12, repeat: -1 },
   glob: { rate: 8, repeat: -1 },
   puddle: { rate: 4, repeat: -1 },
+  // firefly
+  mote: { rate: 14, repeat: -1 },
+  lure: { rate: 2, repeat: -1 },
+  worm: { rate: 8, repeat: -1 },
+  worm_latched: { rate: 5, repeat: -1 },
+  lure_break: { rate: 5, repeat: 0 },
 };
 
 /** Phaser animation configs for a manifest's FX sheets, same shape as animConfigs. */

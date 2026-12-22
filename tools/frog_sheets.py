@@ -1,27 +1,9 @@
 # Boss 03 (frog) body sheets, FX, manifest.json -> assets/bosses/frog/, and its arena (Rain Shrine) -> assets/bg/shrine_*.webp.
 # usage: python3 tools/frog_sheets.py <dir> [assets dir, default assets]
 # <dir> holds the magenta-screen PNGs made from documents/bosses/ASSET-PROMPTS.md: frog_*, fx_frog_*, shrine_*.
-import sys, os, json, glob; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sheet_key import *
-from PIL import ImageFilter
-D = sys.argv[1].rstrip('/') + '/'
-OUT = sys.argv[2] if len(sys.argv) > 2 else 'assets'
-BOSS = f'{OUT}/bosses/frog'
-os.makedirs(BOSS, exist_ok=True)
-BOX = (-152, -88, -152, -88)               # the generator's star, from the bottom-right corner of every sheet
-STAR = star_template(sorted(glob.glob(D + '*frog_*.png')), BOX, 'magenta')
-MAX_W = 4096
-save = lambda im, path: im.save(path, 'WEBP', quality=75, method=6, alpha_quality=80)
-
-def unstarred(name):
-    return unblend_star(np.array(Image.open(f'{D}{name}.png').convert('RGB')).astype(float), STAR, BOX)
-
-def screen(name):
-    return key_out(Image.fromarray(unstarred(name).astype(np.uint8)), 40, 'magenta')
-
-def scaled(img, box, w, h):
-    x0, y0, x1, y1 = box
-    return Image.fromarray(np.ascontiguousarray(img[y0:y1, x0:x1])).convert('RGBa').resize((w, h), Image.LANCZOS).convert('RGBA')
+F = Folder(sys.argv[1], 'frog', *sys.argv[2:3])
 
 # ---- body anims. Every sheet is drawn at its own scale; the hat's brim, the same size in all of them, sets it.
 HAT = 190                                  # brim in game px: the frog stands about 240 px tall with its hat
@@ -46,15 +28,11 @@ def body_x(img):
 
 def frames(name, rows, cols):
     """Per grid row, its frames; loose bits (motion lines, drips) dropped."""
-    rgba = screen(name); H = rgba.shape[0]
+    rgba = F.screen(name)
     if name == 'frog_tongue': rgba[:, TONGUE_CUT] = 0   # frame 2's blade touches frame 1's cape
-    out = []
-    for r in range(rows):
-        row = rgba.copy(); row[:r * H // rows] = 0; row[(r + 1) * H // rows:] = 0
-        out.append([specks(f, 900) for f in cells(row, cols)])
-    return out
+    return [[specks(f, 900) for f in row] for row in grid(rgba, rows, cols)]
 
-placed, half, top, bottom = {}, 0, 0, 0    # every frame scaled, relative to (body centre, floor line)
+placed = {}                                # every frame scaled, relative to (body centre, floor line)
 for n, (rows, cols, brim, anchor) in SHEETS.items():
     s, sx = HAT / brim, IDLE_X if n == 'idle' else 1
     anchors = (anchor.split() * 99)[:rows * cols]
@@ -67,39 +45,17 @@ for n, (rows, cols, brim, anchor) in SHEETS.items():
             dx = round((x0 - body_x(img)) * s * sx)
             dy = {'sheet': round((y0 - low) * s), 'own': -h, 'top': -BODY_H}[a]
             out.append((scaled(img, (x0, y0, x1, y1), w, h), dx, dy))
-            half = max(half, -dx, dx + w); top = min(top, dy); bottom = max(bottom, dy + h)
     placed[n] = [f for i, f in enumerate(out) if (n, i) not in UNUSED]
-FW, BASE = 2 * (half + 3), 3 - top; FH = BASE + bottom + 3
-sheets = {}
-for n, fr in placed.items():
-    cols = min(len(fr), MAX_W // FW); rows = -(-len(fr) // cols)
-    sheet = Image.new('RGBA', (FW * cols, FH * rows))
-    for i, (part, dx, dy) in enumerate(fr):
-        sheet.alpha_composite(part, ((i % cols) * FW + FW // 2 + dx, (i // cols) * FH + BASE + dy))
-    save(sheet, f'{BOSS}/{n}.webp')
-    sheets[n] = len(fr)
+packed = F.pack(placed)
 
-# ---- FX: name: (file, columns, frames, scale from: ('w'|'h', game px of the widest or tallest frame), anchor)
 FX = {
-    'tongue': ('fx_frog_tongue', 2, [0], ('h', 46), 'center'), 'tongue_body': ('fx_frog_tongue', 2, [1], ('h', 30), 'center'),
+    'tongue': ('fx_frog_tongue', 2, [0], ('h', 46), 'center'), 'tongue_body': ('fx_frog_tongue', 2, [1], ('h', 30), 'strip'),
     'drop': ('fx_frog_water', 4, [0], ('h', 34), 'center'), 'splash': ('fx_frog_water', 4, [1, 2, 3], ('w', 90), 'bottom'),
     'sound': ('fx_frog_sound', 4, range(4), ('h', 130), 'bottom'),
     'glob': ('fx_frog_poison', 4, [0, 1], ('w', 62), 'center'), 'puddle': ('fx_frog_poison', 4, [2, 3], ('w', 210), 'bottom'),
 }
-fx = {}
-for name, (src, n, idx, (dim, px), anchor) in FX.items():
-    cs = [cells(specks(screen(src)), n)[i] for i in idx]
-    bs = [bbox(c, 20) for c in cs]; w0 = max(b[2] - b[0] for b in bs); y0, y1 = min(b[1] for b in bs), max(b[3] for b in bs)
-    if name == 'tongue_body': bs[0] = (bs[0][0] + 6, y0, bs[0][2] - 6, y1); w0 -= 12   # cut square: it is stretched to length
-    s = px / (w0 if dim == 'w' else y1 - y0); fw, fh = round(w0 * s) + (0 if name == 'tongue_body' else 4), round((y1 - y0) * s) + 4
-    sheet = Image.new('RGBA', (fw * len(cs), fh))
-    for i, (c, (x0, _, x1, _)) in enumerate(zip(cs, bs)):
-        w = min(fw, round((x1 - x0) * s))
-        sheet.alpha_composite(scaled(c, (x0, y0, x1, y1), w, fh - 4), (i * fw + (fw - w) // 2, 2))
-    save(sheet, f'{BOSS}/fx_{name}.webp')
-    fx[name] = {'frames': len(cs), 'frameWidth': fw, 'frameHeight': fh, 'originX': 0.5, 'originY': 0.5 if anchor == 'center' else round((fh - 4) / fh, 4)}
 
-ANIMS = {  # name: (sheet, rate, repeat, start?, end?)
+ANIMS = {
     'idle': ('idle', 7, -1), 'hop': ('hop', 8, -1),
     'sheathe_crouch': ('iaido', 6, 0, 0, 1), 'blade_glint': ('iaido', 1, 0, 2, 2), 'iaido_dash': ('iaido', 12, 0, 3, 4), 'resheathe': ('resheathe', 5, 0),
     'tongue_windup': ('tongue', 8, 0, 0, 1), 'tongue_out': ('tongue', 14, 0, 2, 3), 'tongue_pull': ('tongue', 8, -1, 4, 5),
@@ -111,24 +67,5 @@ ANIMS = {  # name: (sheet, rate, repeat, start?, end?)
     'wall_cling': ('cling', 5, -1, 0, 1), 'spit': ('cling', 10, -1, 2, 3),
     'transform': ('transform', 6, 0), 'stagger': ('stagger', 5, -1), 'death': ('death', 8, 0),
 }
-def anim(a):
-    d = {'sheet': a[0]}
-    if len(a) > 3: d['start'], d['end'] = a[3], a[4]
-    return {**d, 'rate': a[1], 'repeat': a[2]}
-line = lambda d: json.dumps(d, separators=(', ', ': '))
-block = lambda d: '{\n' + ',\n'.join(f'    "{k}": {line(v)}' for k, v in d.items()) + '\n  }'
-open(f'{BOSS}/manifest.json', 'w').write(
-    '{\n  "id": "frog",\n' + f'  "frameWidth": {FW},\n  "frameHeight": {FH},\n  "originX": 0.5,\n  "originY": {round(BASE / FH, 4)},\n'
-    + f'  "sheets": {line(sheets)},\n  "anims": {block({k: anim(a) for k, a in ANIMS.items()})},\n  "fx": {block(fx)}\n}}\n')
-print('frame', FW, FH, 'floor line', BASE)
-
-# ---- arena layers, sized like the room's (logic.js LAYERS)
-for name, size, blur in (('back', (1728, 864), 1.0), ('mid', (1728, 864), 0.6), ('floor', (2160, 1080), 0), ('frame', (1440, 720), 0)):
-    im = Image.fromarray(unstarred('shrine_back').astype(np.uint8)) if name == 'back' else Image.fromarray(screen('shrine_' + name)).convert('RGBa')
-    im = im.resize(size, Image.LANCZOS)
-    if blur: im = im.filter(ImageFilter.GaussianBlur(blur))
-    if name != 'back': im = im.convert('RGBA')
-    save(im, f'{OUT}/bg/shrine_{name}.webp')
-    if name == 'floor':
-        al = np.array(im)[..., 3]
-        print('floor top edge (px of the 1080-tall layer):', int(np.median(np.argmax(al > 160, 0))))
+F.manifest(packed, ANIMS, F.fx(FX))
+F.arena('shrine', 'shrine')

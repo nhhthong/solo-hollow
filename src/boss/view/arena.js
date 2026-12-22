@@ -136,7 +136,7 @@ export class BossArena {
     if (e.type === 'glint') this.glintUntil = gt + 160;
     if (e.type === 'dead') this.finish('win');
     if (e.type === 'healPlayer') this.knight.heal(e.amt); // firefly S4: a lure broken in time
-    this.art.playEvent(e.type, this.fight.boss.x, this.fight.arena.groundY);
+    this.art.playEvent(e.type, this.fight.boss, this.fight.arena.groundY, this.knight.x);
   }
 
   draw() {
@@ -159,7 +159,8 @@ export class BossArena {
     if (alpha <= 0 || !art.active) art.hideBody();
     for (const e of f.ents) {
       if (e.attached && (e.kind === 'hitbox' || (art.active && e.kind !== 'cone'))) continue; // with art the sprite shows the hit; a cone is an effect area
-      if (this.overlay?.owns(e) || art.drawEnt(e)) continue;
+      const drawn = art.drawEnt(e); // the overlay may add its light to a sprite
+      if (drawn || this.overlay?.owns(e)) continue;
       drawEnt(p, e, s);
     }
     art.sweep();

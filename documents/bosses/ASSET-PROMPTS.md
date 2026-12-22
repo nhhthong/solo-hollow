@@ -1,6 +1,6 @@
 # Prompt tạo asset còn thiếu
 
-Còn 3 nhân vật đang vẽ bằng hình khối: Hình nộm, Boss 04, 05. Boss 03 và sàn của nó đã có hình trong game; prompt giữ lại để tạo lại khi cần. File này có prompt cho 41 sheet nhân vật, 13 FX và 3 sàn đấu (tùy chọn).
+Còn 2 nhân vật đang vẽ bằng hình khối: Hình nộm và Boss 04. Boss 03, 05 và sàn của chúng đã có hình trong game (sàn boss 05 là nhà thờ dưới vực, không theo theme `grove` ở mục C); prompt giữ lại để tạo lại khi cần. File này có prompt cho 41 sheet nhân vật, 13 FX và 3 sàn đấu (tùy chọn).
 
 Prompt viết tiếng Anh, tả nét vẽ thay vì gọi tên game khác, để hình ra cùng bộ với hiệp sĩ và hai boss đã có.
 

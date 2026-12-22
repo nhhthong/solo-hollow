@@ -269,3 +269,41 @@ describe('frog art (pickAnim, entArt)', () => {
     expect([...fxs].sort()).toEqual(Object.keys(m.fx).sort());
   });
 });
+
+describe('firefly art (pickAnim, entArt, marks)', () => {
+  const m = manifest('firefly');
+
+  it('every frame but the death ones marks the lamp, each with its own lit frame', () => {
+    const sheets = Object.keys(m.sheets).filter(n => n !== 'death');
+    expect(Object.keys(m.marks)).toEqual(sheets);
+    for (const n of sheets) expect(m.marks[n]).toHaveLength(m.sheets[n]);
+    const lit = Object.values(m.marks).flat().map(k => k.lamp[2]);
+    expect(lit).toEqual([...lit.keys()]);
+    expect(m.fx.lamp.frames).toBe(lit.length);
+  });
+
+  it('frames seen in the dark (hover, fly, dash, release) mark both eyes', () => {
+    for (const n of ['hover', 'fly', 'dash', 'release']) for (const k of m.marks[n]) expect(k.eyes, n).toHaveLength(2);
+  });
+
+  it('toxic blood is thrown from her body, not played at her feet', () => {
+    expect(eventFx('firefly', 'toxicSplash')).toEqual({ fx: 'blood', body: true });
+  });
+
+  it('whole fights only pick anims and FX of the manifest, and use all of them', () => {
+    const anims = new Set(), fxs = new Set(['lamp', 'blood']); // these two: fireflyView.js and the event above
+    for (const run of [1, 2, 3, 4].map(seed => ({ seed, follow: seed % 2 === 0, swingEvery: seed % 2 ? 900 : 420 }))) {
+      let anim = null, x = null;
+      simulate({ def: byId('firefly'), god: true, x: 600, spearBottom: f => f.boss.y + 60, ...run, until: f => {
+        const s = snapshot(f);
+        anim = pickAnim('firefly', s, currentStep(f), { anim, moving: x !== null && Math.abs(s.x - x) > 0.5 });
+        x = s.x;
+        if (anim) anims.add(anim);
+        for (const e of f.ents) { const a = entArt('firefly', e) ?? {}; for (const n of [a.fx, a.endFx]) if (n) fxs.add(n); }
+        return s.state === 'dead';
+      } });
+    }
+    expect([...anims].sort()).toEqual(Object.keys(m.anims).sort());
+    expect([...fxs].sort()).toEqual(Object.keys(m.fx).sort());
+  });
+});

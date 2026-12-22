@@ -60,7 +60,7 @@ export const LAYERS = Object.freeze([
 /**
  * Arena art of one boss fight, drawn in place of the room's layers (same keys, factors and depths). Only the
  * fields that differ. Horsefly: Drowned Marsh; its floor's walkable edge is at 860 of 1080, 10 px under the feet.
- * Frog: Rain Shrine, floor edge at 768; no lanterns hang in its frame, so no lantern light.
+ * Frog: Rain Shrine, floor edge at 768; no lanterns hang in its frame, so no lantern light. Firefly: Abyss Cathedral, floor edge at 756.
  */
 export const ARENA_LAYERS = Object.freeze({
   horsefly: {
@@ -74,6 +74,12 @@ export const ARENA_LAYERS = Object.freeze({
     mid: { tex: 'shrine_mid', file: 'assets/bg/shrine_mid.webp', y: -26, blur: 0.6, tint: 0xc4c4cc },
     floor: { tex: 'shrine_floor', file: 'assets/bg/shrine_floor.webp', y: CONFIG.groundY - 10 - 768 },
     frame: { tex: 'shrine_frame', file: 'assets/bg/shrine_frame.webp', lanterns: false },
+  },
+  firefly: {
+    back: { tex: 'abyss_back', file: 'assets/bg/abyss_back.webp', blur: 1, tint: 0xc4c8d4 },
+    mid: { tex: 'abyss_mid', file: 'assets/bg/abyss_mid.webp', y: -94, blur: 0.6, tint: 0xc4c4cc },
+    floor: { tex: 'abyss_floor', file: 'assets/bg/abyss_floor.webp', y: CONFIG.groundY - 10 - 756 },
+    frame: { tex: 'abyss_frame', file: 'assets/bg/abyss_frame.webp', lanterns: false },
   },
 });
 

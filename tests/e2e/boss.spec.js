@@ -428,4 +428,19 @@ test.describe('boss 05 firefly', () => {
     await expectSkill(7, 'toxicBlood');
     await page.keyboard.press('[');
   });
+
+  test('has its own sprites and abyss arena; the lamp and the eyes in the dark follow the sprite (D-56)', async ({ page }) => {
+    await page.keyboard.press('p');
+    await page.keyboard.press('g');
+    await until(page, s => s.boss && s.boss.id === 'firefly' && s.boss.light); // drawn once; her first idle comes only after ~4 s of game time
+    await page.waitForFunction(() => window.__boss.arena().art.mark);
+    expect(await page.evaluate(() => { const b = window.__ak.scene.backdrop; return [b.arena, b.layers.floor[0].texture.key]; })).toEqual(['firefly', 'abyss_floor']);
+    expect(await page.evaluate(() => {
+      const { art, overlay } = window.__boss.arena(), sp = art.sprite, { lamp } = art.mark;
+      overlay.draw(window.__boss.arena().fight, window.__boss.arena().snapshot()); // same frame as the mark read above
+      return [sp.visible, overlay.lamp.visible, overlay.lamp.texture.key, overlay.lamp.frame.name === lamp[2], Math.abs(Math.abs(overlay.lamp.x - sp.x) - Math.abs(lamp[0])) < 1];
+    })).toEqual([true, true, 'boss.firefly.fx_lamp', true, true]);
+    await page.keyboard.press('Shift+Digit2');
+    await page.waitForFunction(() => [...window.__boss.arena().art.fxSprites.values()].some(sp => sp.texture.key === 'boss.firefly.fx_mote'), null, { timeout: 30000 });
+  });
 });
