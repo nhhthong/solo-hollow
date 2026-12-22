@@ -41,7 +41,7 @@ test('a new player: Play opens the tutorial, which goes on as each move is used'
     await expect(hint).not.toHaveText(before);
   }
   await winNow(page);
-  await expect(page.locator('#resTitle')).toHaveText('Victory');
+  await expect(page.locator('#resTitle')).toHaveText('Victory', { timeout: 30000 }); // 1.5 s of game time: long at a few fps
   expect((await save(page)).tutorialDone).toBe(true);
   await expect(page.locator('#next')).toHaveText('Next: Beetle Warlord');
 });
@@ -102,7 +102,7 @@ test('a win is kept: record, trophy, next boss', async ({ page }) => {
   await expect(page.locator('#play')).toHaveText('Fight Beetle Warlord');
   await startBoss(page, 'beetle');
   await winNow(page);
-  await expect(page.locator('#resTitle')).toHaveText('Victory');
+  await expect(page.locator('#resTitle')).toHaveText('Victory', { timeout: 30000 }); // 1.5 s of game time: long at a few fps
   await expect(page.locator('#resNote')).toContainText('Horn Guard');
   await expect(page.locator('#next')).toBeFocused();
   expect((await state(page)).trophy).toBe('beetle');
@@ -137,7 +137,7 @@ test('Last Lamp saves the knight once', async ({ page }) => {
   });
   expect(await die()).toBe(20);
   expect(await die()).toBe(0);
-  await expect(page.locator('#resTitle')).toHaveText('Defeat');
+  await expect(page.locator('#resTitle')).toHaveText('Defeat', { timeout: 30000 }); // 1.5 s of game time: long at a few fps
   await expect(page.locator('#retry')).toBeFocused();
 });
 
