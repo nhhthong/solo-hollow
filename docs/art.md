@@ -4,7 +4,7 @@ Every image in the game is WebP, 4.3 MB in all. The page loads about 1 MB of it;
 
 ## Lights
 
-`assets/fx.webp` packs 8 textures of [Kenney's Particle Pack](https://kenney.nl/assets/particle-pack) (CC0, 1.1), white on alpha, 256 px each. `python tools/slash_fx.py <folder with the pack's PNGs>` rebuilds it; the cell order is `FX` in `src/fx.js`.
+`assets/fx.webp` packs 6 textures of [Kenney's Particle Pack](https://kenney.nl/assets/particle-pack) (CC0, 1.1), white on alpha, 256 px each. `python tools/slash_fx.py <folder with the pack's PNGs>` rebuilds it; the cell order is `FX` in `src/fx.js`.
 
 ## Rebuild a sheet
 

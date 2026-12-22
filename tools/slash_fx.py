@@ -15,10 +15,8 @@ CELLS = [
     ("slash_03", 0, True),     # its sharp edge
     ("twirl_03", 0, True),     # speed streaks behind it
     ("trace_01", 90, True),    # thin lens of light, lying flat
-    ("star_08", 0, False),     # crossed rays
     ("star_07", 0, False),     # four-pointed star
     ("scorch_01", 0, False),   # burst
-    ("circle_02", 0, False),   # ring
 ]
 
 
@@ -36,7 +34,7 @@ def cell(src, name, turn, stretch):
 
 def main():
     src = Path(sys.argv[1])
-    alpha = Image.new("L", (CELL * COLS, CELL * (len(CELLS) // COLS)))
+    alpha = Image.new("L", (CELL * COLS, CELL * -(-len(CELLS) // COLS)))
     for i, (name, turn, stretch) in enumerate(CELLS):
         alpha.paste(cell(src, name, turn, stretch), (i % COLS * CELL, i // COLS * CELL))
     sheet = Image.new("RGBA", alpha.size, (255, 255, 255, 0))

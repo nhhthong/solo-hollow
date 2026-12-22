@@ -10,7 +10,7 @@ const winNow = page => page.evaluate(() => {
 });
 const startBoss = async (page, id) => {
   await page.evaluate(b => { window.__boss.start(b, 'normal'); }, id);
-  await until(page, s => s.boss?.state === 'idle');
+  await until(page, s => s.boss && s.boss.state !== 'intro'); // not 'idle': the first skill may start in the same frame
   await page.evaluate(() => { window.__ak.scene.knight.god = true; });
 };
 
@@ -87,9 +87,9 @@ test('every slash lights up, and a landed one flashes; Reduce flashes dims both'
   }, far);
   const miss = await slash(true);
   expect(Object.keys(miss)).toEqual(expect.arrayContaining(['crescent', 'edge']));
-  expect(miss.cross).toBeUndefined();
+  expect(miss.burst).toBeUndefined();
   await page.waitForTimeout(800);
-  expect((await slash(false)).cross).toBe(1);
+  expect((await slash(false)).burst).toBe(1);
   await page.waitForTimeout(800);
   await page.evaluate(() => { window.__boss.arena().reduceFlashes = true; });
   expect((await slash(true)).crescent).toBeLessThan(0.5);

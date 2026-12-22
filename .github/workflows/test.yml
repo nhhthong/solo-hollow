@@ -15,9 +15,13 @@ jobs:
   e2e:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
+    strategy: # software rendering is slow on these machines: 9 min on one, so four share the tests
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - run: npm install
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e -- --fully-parallel --workers 2
+      - run: npm run test:e2e -- --fully-parallel --workers 2 --shard ${{ matrix.shard }}/4

@@ -1,6 +1,6 @@
-// Lights over the fight: slashes, impacts, rings. Each is one additive sprite from assets/fx.webp (tools/slash_fx.py),
+// Lights over the fight: slashes and impacts. Each is one additive sprite from assets/fx.webp (tools/slash_fx.py),
 // taken from a pool. They run on the game clock, so a freeze holds an impact at its brightest.
-const FX = { crescent: 0, edge: 1, streaks: 2, ray: 3, cross: 4, star: 5, burst: 6, ring: 7 };
+const FX = { crescent: 0, edge: 1, streaks: 2, ray: 3, star: 4, burst: 5 };
 const POOL = 32;
 
 export class Lights {

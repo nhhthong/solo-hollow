@@ -59,12 +59,11 @@ export class Juice {
   /** A stab hits: crossed rays, a burst and sparks. big: a riposte. */
   impact(big) {
     const [x, y] = this.hitAt, k = big ? 1.9 : 1, color = big ? SPARK.riposte : this.glow(), ms = big ? 320 : 170;
-    this.light('cross', { x, y, w: 300 * k, angle: Math.random() * 60 - 30, ms });
+    this.light('star', { x, y, w: 300 * k, angle: 15 + Math.random() * 60, ms });
     this.light('burst', { x, y, w: 200 * k, angle: Math.random() * 360, color, ms: ms * 1.2, from: [0.4, 0.4] });
     this.light('star', { x, y, w: 240 * k, color, ms: ms * 0.8, from: [1, 1], to: [0.3, 0.3] });
     this.burst(big ? 'riposte' : 'hit', big ? 30 : 10, x, y);
     if (!big) return;
-    this.light('ring', { x, y, w: 460, color, ms: 340, from: [0.2, 0.2] });
     this.light('ray', { x, y, w: 1300, h: 60, ms: 260, from: [0.5, 1], to: [1, 0.1] });
   }
 
@@ -96,7 +95,6 @@ export class Juice {
   perfect() {
     const [x, y] = this.shield();
     this.sound.play('perfect'); this.burst('perfect', 22, x, y); this.slow(120); this.buzz(20);
-    this.light('ring', { x, y, w: 330, color: SPARK.perfect, ms: 340, from: [0.15, 0.15] });
     this.light('star', { x, y, w: 420, ms: 260, from: [1, 1], to: [0.2, 0.2] });
     this.light('ray', { x, y, w: 900, h: 46, color: SPARK.riposte, ms: 240, from: [0.4, 1], to: [1, 0.1] });
     this.say(t('perfect'), this.scene.knight.x, this.scene.knight.body.top - 50);
