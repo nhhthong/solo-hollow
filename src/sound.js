@@ -1,5 +1,5 @@
-// Effects are short recordings from assets/sfx; the warnings before an attack and the fight music are made here with
-// Web Audio. The music, a drum and bass loop, gets faster and fuller with the boss's phase.
+// Effects are short recordings from assets/sfx, the fight music is one loop that opens up with the boss's phase, and the
+// warnings before an attack are made here with Web Audio.
 
 /* cue: [number of takes (a random one plays), volume]. Files: assets/sfx/<cue><1..n>.mp3, cut by tools/sfx.py. */
 export const SAMPLES = {
@@ -7,8 +7,7 @@ export const SAMPLES = {
   jump: [1, 0.15], land: [1, 0.15], break: [1, 0.25], slam: [1, 0.6], roar: [1, 0.35], lamp: [1, 0.8], win: [1, 0.7], lose: [1, 0.5],
 };
 
-/* A recipe is a list of voices.
- * tone: { f: [from, to] Hz, ms, vol, type, at }   noise: { n: [from, to] filter Hz, ms, vol, filter, q, at }   at: ms after the start */
+/* A recipe is a list of tones: { f: [from, to] Hz, ms, vol, type, at: ms after the start } */
 const RECIPES = {
   // One cue per telegraph colour (documents/bosses/README.md §1.5), so a windup can be read by ear.
   tele_normal: [{ f: [620, 740], ms: 130, vol: 0.24, type: 'triangle' }],
@@ -19,8 +18,10 @@ const RECIPES = {
 };
 export const SOUNDS = [...Object.keys(SAMPLES), ...Object.keys(RECIPES)];
 
-const BASS = [55, 55, 65.41, 55, 82.41, 73.42, 65.41, 49]; // A minor, one note a beat pair
-const KICK = [1, 0, 0, 1, 0, 0, 1, 0];
+/* tools/music.py puts half a second of the loop's other end on both sides, so any stretch of this length is seamless. */
+const SONG = { file: 'music/boss.mp3', from: 0.25, length: 123.428625 };
+/* Phase 1–4: a low-pass filter keeps the music dark and low, then lets it out. */
+const OPEN_HZ = [700, 1400, 3500, 14000], SONG_VOL = [0.055, 0.065, 0.077, 0.09];
 
 export class Sound {
   /** makeContext: () => AudioContext (a test passes an offline one). */
@@ -29,6 +30,8 @@ export class Sound {
     this.makeContext = makeContext;
     this.ctx = null;
     this.clips = {};  // cue -> decoded takes
+    this.song = null; // decoded music, fetched at the first fight
+    this.track = null; // the music playing: { src, filter, gain }
     this.phase = 0;   // of the music; 0: silent
     this.held = false;
   }
@@ -46,8 +49,6 @@ export class Sound {
     const gain = ctx.createGain();
     gain.gain.value = 1.6;
     this.out.connect(gain).connect(ctx.destination);
-    const buf = this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     return ctx;
   }
 
@@ -55,11 +56,11 @@ export class Sound {
   load() {
     for (const [name, [takes]] of Object.entries(SAMPLES)) {
       const clips = this.clips[name] = [];
-      for (let i = 1; i <= takes; i++) {
-        fetch(`assets/sfx/${name}${i}.mp3`).then(r => r.arrayBuffer()).then(b => this.ctx.decodeAudioData(b)).then(c => clips.push(c)).catch(() => {});
-      }
+      for (let i = 1; i <= takes; i++) this.fetch(`sfx/${name}${i}.mp3`).then(c => clips.push(c)).catch(() => {});
     }
   }
+
+  async fetch(file) { return this.ctx.decodeAudioData(await (await fetch(`assets/${file}`)).arrayBuffer()); }
 
   setOn(on) { this.on = on; if (on) this.unlock(); else this.sync(); }
   /** Silence while the menu is open or the tab is hidden. */
@@ -88,49 +89,44 @@ export class Sound {
 
   schedule(voices, t0) { for (const v of voices) this.voice(v, t0 + (v.at ?? 0) / 1000); }
 
-  voice({ f, n, ms, vol, type = 'sine', filter = 'lowpass', q = 0.7 }, t) {
-    const { ctx } = this, end = t + ms / 1000, gain = ctx.createGain();
+  voice({ f, ms, vol, type = 'sine' }, t) {
+    const { ctx } = this, end = t + ms / 1000, gain = ctx.createGain(), src = ctx.createOscillator();
     gain.gain.setValueAtTime(0.0001, t);
     gain.gain.linearRampToValueAtTime(vol, t + 0.006);
     gain.gain.exponentialRampToValueAtTime(0.0001, end);
-    gain.connect(this.out);
-    let src;
-    if (f) {
-      src = ctx.createOscillator(); src.type = type;
-      src.frequency.setValueAtTime(f[0], t); src.frequency.exponentialRampToValueAtTime(f[1], end);
-      src.connect(gain);
-    } else {
-      src = ctx.createBufferSource(); src.buffer = this.noise; src.loop = true;
-      const bq = ctx.createBiquadFilter(); bq.type = filter; bq.Q.value = q;
-      bq.frequency.setValueAtTime(n[0], t); bq.frequency.exponentialRampToValueAtTime(n[1], end);
-      src.connect(bq).connect(gain);
-    }
+    src.type = type;
+    src.frequency.setValueAtTime(f[0], t); src.frequency.exponentialRampToValueAtTime(f[1], end);
+    src.connect(gain).connect(this.out);
     src.start(t); src.stop(end + 0.02);
   }
 
-  /** Fight music for boss phase 1–4; 0 stops it. */
+  /** Fight music for boss phase 1–4; 0 fades it out. */
   music(phase) {
-    if (phase && !this.phase) { this.step = 0; this.nextAt = 0; }
     this.phase = phase;
-  }
-
-  /** Call every frame: queues the beats of the next 0.2 s. */
-  update() {
-    if (!this.phase || !this.on || this.held || this.ctx?.state !== 'running') return;
-    const now = this.ctx.currentTime;
-    if (this.nextAt < now) this.nextAt = now + 0.05; // just started, or the tab slept
-    while (this.nextAt < now + 0.2) {
-      this.beat(this.step++, this.nextAt);
-      this.nextAt += 60 / (92 + this.phase * 10) / 2;
+    if (!this.track) return;
+    const { src, filter, gain } = this.track, now = this.ctx.currentTime;
+    if (phase) {
+      filter.frequency.setTargetAtTime(OPEN_HZ[phase - 1], now, 0.6);
+      gain.gain.setTargetAtTime(SONG_VOL[phase - 1], now, 0.6);
+    } else {
+      gain.gain.setTargetAtTime(0, now, 0.3);
+      src.stop(now + 2);
+      this.track = null;
     }
   }
 
-  beat(step, t) {
-    const i = step % 8, note = BASS[Math.floor(step / 2) % 8];
-    if (KICK[i]) this.voice({ f: [120, 40], ms: 170, vol: 0.12 }, t);
-    if (i % 2 === 0) this.voice({ f: [note, note], ms: 300, vol: 0.12, type: 'triangle' }, t);
-    if (this.phase >= 2 && i % 2) this.voice({ n: [7000, 5000], ms: 40, vol: 0.05, filter: 'highpass' }, t);
-    if (this.phase >= 3 && i === 4) this.voice({ n: [2200, 700], ms: 130, vol: 0.14, filter: 'bandpass' }, t);
-    if (this.phase >= 4) this.voice({ f: [note * 4, note * 4], ms: 110, vol: 0.05, type: 'square' }, t);
+  /** Call every frame: starts the music once there is a fight, a running context and the file. */
+  update() {
+    if (!this.phase || this.track || !this.on || this.held || this.ctx?.state !== 'running') return;
+    this.songAsked ??= this.fetch(SONG.file).then(c => { this.song = c; }).catch(() => {});
+    if (!this.song) return;
+    const { ctx } = this, src = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    Object.assign(src, { buffer: this.song, loop: true, loopStart: SONG.from, loopEnd: SONG.from + SONG.length });
+    filter.frequency.value = OPEN_HZ[0];
+    gain.gain.value = 0;
+    src.connect(filter).connect(gain).connect(this.out);
+    src.start(0, SONG.from);
+    this.track = { src, filter, gain };
+    this.music(this.phase);
   }
 }

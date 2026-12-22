@@ -162,3 +162,19 @@ test('sound effects load once a key is pressed, and play', async ({ page }) => {
   });
   expect(played).toBe(15);
 });
+
+test('the boss music loads at the first fight, opens up with the phase and stops with the fight', async ({ page }) => {
+  await openGame(page);
+  await page.keyboard.press('j');
+  await page.evaluate(() => window.__ak.sound.ctx.resume());
+  expect(await page.evaluate(() => window.__ak.sound.song)).toBeNull();
+  await startBoss(page, 'beetle');
+  await page.waitForFunction(() => window.__ak.sound.track);
+  const hz = () => page.evaluate(() => window.__ak.sound.track.filter.frequency.value);
+  expect(await page.evaluate(() => { const { src } = window.__ak.sound.track; return src.loop && src.buffer.duration > src.loopEnd + 0.2; })).toBe(true);
+  expect(await hz()).toBeLessThan(900);
+  await page.evaluate(() => window.__ak.sound.music(4));
+  await expect.poll(hz).toBeGreaterThan(5000);
+  await page.evaluate(() => window.__boss.stop());
+  await page.waitForFunction(() => !window.__ak.sound.track);
+});

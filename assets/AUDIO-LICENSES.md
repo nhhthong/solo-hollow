@@ -1,4 +1,11 @@
-# Sound effects
+# Audio licences
+
+## Music
+
+`assets/music/boss.mp3` is "Epic Boss Battle" by **Juhani Junkala** (SubspaceAudio), CC0 1.0, from
+<https://opengameart.org/content/boss-battle-music>. Read on 2026-12-22; encoded by `tools/music.py`.
+
+## Sound effects
 
 The sounds in `assets/sfx` were made by **Leon Lin** in [earshot](https://github.com/Leonxlnx/earshot) (MIT), taken from the
 npm package `@storytype/sounds-earshot` 1.6.0 and cut by `tools/sfx.py`. The MIT licence allows commercial use; this
