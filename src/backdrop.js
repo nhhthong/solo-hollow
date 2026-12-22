@@ -97,7 +97,6 @@ export class Backdrop {
     this.arena = key;
     for (const l of layersFor(key)) {
       if (l.key === 'frame' && !this.baked.has(l.tex)) this.bakeVignette(l.tex);
-      if (l.key === 'frame') for (const glow of this.lanterns) glow.setVisible(l.lanterns !== false);
       for (const img of this.layers[l.key]) {
         img.setTexture(l.tex).setPosition(img.x, l.y).setDisplaySize(l.width, l.height).setTint(l.tint);
       }
@@ -137,12 +136,11 @@ export class Backdrop {
     this.wind = 0;
     this.windSeed = Math.random() * 1000;
 
-    this.lanterns = [[92, 320], [1391, 318]].map(([x, y], i) => {
+    [[92, 320], [1391, 318]].forEach(([x, y], i) => { // lantern light
       const glow = this.scene.add.image(x, y, 'soft').setScale(14).setTint(0xffa860)
         .setAlpha(0.35).setBlendMode('ADD').setScrollFactor(0).setDepth(D.glow);
       this.scene.tweens.add({ targets: glow, alpha: 0.18, scale: 12.5, duration: 900 + i * 230,
         yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      return glow;
     });
   }
 

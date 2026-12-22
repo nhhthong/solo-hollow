@@ -26,21 +26,26 @@ describe('records', () => {
     expect(recordWin(newSave(), 'dummy', 'normal', { ms: 1, hits: 0 })).toMatchObject({ trophy: false, save: { trophy: null } });
   });
   it('best time and fewest hits are kept apart, per difficulty', () => {
-    let r = recordWin(newSave(), 'frog', 'hard', { ms: 90000, hits: 3 });
-    r = recordWin(r.save, 'frog', 'hard', { ms: 80000, hits: 9 });
+    let r = recordWin(newSave(), 'beetle', 'hard', { ms: 90000, hits: 3 });
+    r = recordWin(r.save, 'beetle', 'hard', { ms: 80000, hits: 9 });
     expect(r).toMatchObject({ newTime: true, newRank: false });
-    r = recordWin(r.save, 'frog', 'hard', { ms: 99000, hits: 0 });
+    r = recordWin(r.save, 'beetle', 'hard', { ms: 99000, hits: 0 });
     expect(r).toMatchObject({ newTime: false, newRank: true });
-    expect(bestOf(r.save, 'frog', 'hard')).toEqual({ ms: 80000, hits: 0 });
-    expect(bestOf(r.save, 'frog', 'normal')).toBeNull();
-    expect(triesOf(r.save, 'frog')).toBe(3);
+    expect(bestOf(r.save, 'beetle', 'hard')).toEqual({ ms: 80000, hits: 0 });
+    expect(bestOf(r.save, 'beetle', 'normal')).toBeNull();
+    expect(triesOf(r.save, 'beetle')).toBe(3);
   });
   it('a loss counts as a try and says when it was the closest', () => {
-    let r = recordLoss(newSave(), 'wasp', 60);
+    let r = recordLoss(newSave(), 'horsefly', 60);
     expect(r.closest).toBe(false);
-    r = recordLoss(r.save, 'wasp', 12);
+    r = recordLoss(r.save, 'horsefly', 12);
     expect(r.closest).toBe(true);
-    expect(recordLoss(r.save, 'wasp', 30).closest).toBe(false);
+    expect(recordLoss(r.save, 'horsefly', 30).closest).toBe(false);
+  });
+  it('a win over a boss that is no longer in the game earns nothing', () => {
+    const old = { ...newSave(), trophy: 'gone', records: { gone: { tries: 1, low: 100, best: { hard: { ms: 1, hits: 0 } } } } };
+    expect(earnedTrophies(old)).toEqual([]);
+    expect(nextBoss(old, ['beetle'])).toBe('beetle');
   });
   it('next boss is the first one not beaten', () => {
     const order = ['beetle', 'horsefly'], a = recordWin(newSave(), 'beetle', 'normal', { ms: 1, hits: 0 }).save;
@@ -77,7 +82,7 @@ describe('texts', () => {
     expect([1, 2, 5].map(n => tip('beetle', n))).toEqual([TABLES.BOSS_TIPS.en.beetle, TABLES.TEXT.en.tips[0], TABLES.BOSS_TIPS.en.beetle]);
     setLang('vi');
     expect(t('fight', { name: bossName(beetle) })).toBe('Đấu Độc Giác Đại Tướng');
-    expect(trophyText('wasp')).toContain('Cánh Giấy');
+    expect(trophyText('horsefly')).toContain('Kim Máu');
     setLang('xx');
     expect(t('play')).toBe('Play');
   });

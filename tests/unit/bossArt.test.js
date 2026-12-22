@@ -2,9 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { BOSS_ART, artPath, pickAnim, animConfigs, fxConfigs, entArt, eventFx } from '../../src/boss/art/index.js';
 import { byId } from '../../src/boss/defs/index.js';
-import { ARENA, currentStep } from '../../src/boss/sim.js';
-import { snapshot } from '../../src/boss/fight.js';
-import { simulate } from './bossSim.js';
 
 const manifest = id => JSON.parse(readFileSync(artPath(id, 'manifest.json'), 'utf8'));
 // WebP VP8X header: canvas width-1 / height-1 as 24-bit little endian at bytes 24 and 27.
@@ -62,7 +59,7 @@ describe('pickAnim (beetle)', () => {
   const pick = (o, t, ctx) => pickAnim('beetle', snap(o), t ? { t } : null, ctx);
 
   it('bosses without art fall back to the greybox', () => {
-    expect(pickAnim('wasp', snap(), null)).toBeUndefined();
+    expect(pickAnim('dummy', snap(), null)).toBeUndefined();
   });
 
   it('maps states and skill steps to the right animation', () => {
@@ -124,14 +121,14 @@ describe('beetle FX (entArt, eventFx)', () => {
   it('other entities and bosses without FX keep the greybox', () => {
     expect(entArt('beetle', ent({ kind: 'zone', tag: 'shadow' }))).toBeNull();
     expect(entArt('beetle', ent({ kind: 'hitbox' }))).toBeNull();
-    expect(entArt('wasp', ent({ kind: 'wave', vx: 1 }))).toBeNull();
+    expect(entArt('dummy', ent({ kind: 'wave', vx: 1 }))).toBeNull();
   });
 
   it('a slam on the floor (stomp, dive landing) plays the shockwave', () => {
-    expect(eventFx('beetle', 'stomp')).toEqual({ fx: 'shockwave' });
-    expect(eventFx('beetle', 'land')).toEqual({ fx: 'shockwave' });
+    expect(eventFx('beetle', 'stomp')).toBe('shockwave');
+    expect(eventFx('beetle', 'land')).toBe('shockwave');
     expect(eventFx('beetle', 'wallHit')).toBeNull();
-    expect(eventFx('wasp', 'land')).toBeNull();
+    expect(eventFx('dummy', 'land')).toBeNull();
   });
 
   it('every FX that entArt and eventFx name is in the manifest', () => {
@@ -141,7 +138,7 @@ describe('beetle FX (entArt, eventFx)', () => {
       expect(m.fx, k.kind).toHaveProperty(a.fx);
       if (a.endFx) expect(m.fx).toHaveProperty(a.endFx);
     }
-    expect(m.fx).toHaveProperty(eventFx('beetle', 'stomp').fx);
+    expect(m.fx).toHaveProperty(eventFx('beetle', 'stomp'));
   });
 });
 
@@ -208,7 +205,7 @@ describe('horsefly art (pickAnim, entArt, eventFx)', () => {
     expect(entArt('horsefly', ent({ kind: 'maggot', onFloor: true, submerged: true }))).toMatchObject({ fx: 'snorkel' });
     expect(entArt('horsefly', ent({ kind: 'mud' }))).toMatchObject({ fx: 'mud', tile: true });
     expect(entArt('horsefly', ent({ kind: 'zone', tag: 'column' }))).toBeNull(); // the tracking column stays a marker
-    expect(eventFx('horsefly', 'slam')).toEqual({ fx: 'shockwave' });
+    expect(eventFx('horsefly', 'slam')).toBe('shockwave');
     expect(eventFx('horsefly', 'catch')).toBeNull();
   });
 
@@ -223,87 +220,5 @@ describe('horsefly art (pickAnim, entArt, eventFx)', () => {
     expect(m.fx).toHaveProperty('blood_drip'); // bleed drips (view)
     for (const n of ['shockwave', 'wave', 'maggot_crawl', 'snorkel']) expect(m.fx[n].originY, n).toBeGreaterThan(0.6);
     for (const n of ['egg_idle', 'mud', 'blood_drip']) expect(m.fx[n].originY, n).toBeLessThan(0.3);
-  });
-});
-
-describe('frog art (pickAnim, entArt)', () => {
-  const m = manifest('frog'), G = ARENA.groundY;
-  const pick = (skill, step, { y = G, anim = null, flags = {}, hold = null, state = 'skill', moving = false } = {}) =>
-    pickAnim('frog', { state, skill, hidden: false, hold, flags, y }, step, { anim, moving });
-
-  it('the sword comes out in the order of the fight: crouch, glint, dash, resheathe', () => {
-    expect(pick('iaidoFlash', { t: 'telegraph' })).toBe('sheathe_crouch');
-    expect(pick('iaidoFlash', { t: 'telegraph', raw: true })).toBe('blade_glint');
-    expect(pick('iaidoFlash', { t: 'wait' }, { anim: 'blade_glint' })).toBe('iaido_dash');
-    expect(pick('iaidoFlash', { t: 'telegraph', raw: true }, { y: G - 250 })).toBe('wall_cling');
-    expect(pick('iaidoFlash', { t: 'recover' })).toBe('resheathe');
-  });
-
-  it('the two level cuts of the combo look different', () => {
-    expect(pick('tripleCombo', { t: 'dash' }, { anim: 'combo_1_windup' })).toBe('combo_1');
-    expect(pick('tripleCombo', { t: 'dash' }, { anim: 'combo_2_windup' })).toBe('combo_2');
-    expect(pick('tripleCombo', { t: 'dash' }, { anim: 'combo_2' })).toBe('combo_2');
-  });
-
-  it('a recovery holds the attack it ends', () => {
-    expect(pick('stillStance', { t: 'recover' }, { anim: 'counter_slash' })).toBe('counter_slash');
-    expect(pick('stillStance', { t: 'recover' }, { anim: 'still_stance' })).toBe('idle');
-  });
-
-  it('whole fights only pick anims and FX of the manifest, and use all of them', () => {
-    const anims = new Set(), fxs = new Set();
-    const runs = [...[1, 2, 3, 4, 5, 6].map(seed => ({ seed, follow: seed % 2 === 0, swingEvery: seed % 3 ? 900 : 420 })),
-      { x: 1340, ms: 4000 }, { x: 1340, follow: true, swingEvery: 400, ms: 5000, setup: f => { f.forced = 'croakWave'; f.def = { ...f.def, skills: { ...f.def.skills, ...f.def.extraSkills } }; } }]; // stays close to the stance; breaks the croak
-    for (const run of runs) {
-      let anim = null, x = null;
-      simulate({ def: byId('frog'), god: true, x: 600, ...run, until: f => {
-        const s = snapshot(f);
-        anim = pickAnim('frog', s, currentStep(f), { anim, moving: x !== null && Math.abs(s.x - x) > 0.5 });
-        x = s.x;
-        if (anim) anims.add(anim);
-        for (const e of f.ents) { const a = entArt('frog', e) ?? {}; for (const n of [a.fx, a.endFx, a.reel?.fx]) if (n) fxs.add(n); }
-        return s.state === 'dead';
-      } });
-    }
-    expect([...anims].sort()).toEqual(Object.keys(m.anims).sort());
-    expect([...fxs].sort()).toEqual(Object.keys(m.fx).sort());
-  });
-});
-
-describe('firefly art (pickAnim, entArt, marks)', () => {
-  const m = manifest('firefly');
-
-  it('every frame but the death ones marks the lamp, each with its own lit frame', () => {
-    const sheets = Object.keys(m.sheets).filter(n => n !== 'death');
-    expect(Object.keys(m.marks)).toEqual(sheets);
-    for (const n of sheets) expect(m.marks[n]).toHaveLength(m.sheets[n]);
-    const lit = Object.values(m.marks).flat().map(k => k.lamp[2]);
-    expect(lit).toEqual([...lit.keys()]);
-    expect(m.fx.lamp.frames).toBe(lit.length);
-  });
-
-  it('frames seen in the dark (hover, fly, dash, release) mark both eyes', () => {
-    for (const n of ['hover', 'fly', 'dash', 'release']) for (const k of m.marks[n]) expect(k.eyes, n).toHaveLength(2);
-  });
-
-  it('toxic blood is thrown from her body, not played at her feet', () => {
-    expect(eventFx('firefly', 'toxicSplash')).toEqual({ fx: 'blood', body: true });
-  });
-
-  it('whole fights only pick anims and FX of the manifest, and use all of them', () => {
-    const anims = new Set(), fxs = new Set(['lamp', 'blood']); // these two: fireflyView.js and the event above
-    for (const run of [1, 2, 3, 4].map(seed => ({ seed, follow: seed % 2 === 0, swingEvery: seed % 2 ? 900 : 420 }))) {
-      let anim = null, x = null;
-      simulate({ def: byId('firefly'), god: true, x: 600, spearBottom: f => f.boss.y + 60, ...run, until: f => {
-        const s = snapshot(f);
-        anim = pickAnim('firefly', s, currentStep(f), { anim, moving: x !== null && Math.abs(s.x - x) > 0.5 });
-        x = s.x;
-        if (anim) anims.add(anim);
-        for (const e of f.ents) { const a = entArt('firefly', e) ?? {}; for (const n of [a.fx, a.endFx]) if (n) fxs.add(n); }
-        return s.state === 'dead';
-      } });
-    }
-    expect([...anims].sort()).toEqual(Object.keys(m.anims).sort());
-    expect([...fxs].sort()).toEqual(Object.keys(m.fx).sort());
   });
 });

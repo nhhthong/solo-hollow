@@ -21,7 +21,6 @@ const COND = {
   playerNearWall: (f, v) => Math.min(f.player.x - f.arena.minX, f.arena.maxX - f.player.x) < v,
   playerAir: f => !f.player.onGround,
   miss: f => !f.run?.hit,
-  notBroken: f => !f.run?.vars.broken,
   blocked: f => !!f.run?.blocked,
 };
 const check = (f, cond) => Object.entries(cond).every(([k, v]) => COND[k]?.(f, v));
@@ -31,7 +30,6 @@ register({ steps: {
   telegraph: {
     start(f, s, st) {
       st.left = s.raw ? s.ms : windupMs(f, s.ms, s.floor);
-      if (s.code) f.boss.code = { p: s.code, at: f.t }; // firefly: the windup is a flash code
       if (s.pose !== undefined) f.boss.pose = s.pose;
       startTele(f, s.kind ?? 'normal', st.left);
     },
@@ -39,7 +37,7 @@ register({ steps: {
       if (s.track) faceKnight(f);
       st.left -= dt; return st.left <= 0;
     },
-    end(f) { f.boss.tele = null; f.boss.code = null; },
+    end(f) { f.boss.tele = null; },
   },
   wait: timed((f, s) => (s.scaled ? s.ms / f.diff.speed : s.ms)),
   /**
@@ -94,8 +92,6 @@ register({ steps: {
   killTag: { start(f, s) { for (const e of f.ents) if (e.tag === s.tag) kill(f, e); } },
   /** Wait until no entity with this tag is left (e.g. a thrown hammer comes back). */
   waitTag: { update(f, s) { return !f.ents.some(e => e.tag === s.tag && !e.dead); } },
-  /** Wait until the run's vars[key] time (clone turn). */
-  waitUntil: { update(f, s) { return f.t >= (f.run.vars[s.key] ?? 0); } },
   /** Start a background effect for the rest of the fight. */
   startPassive: { start(f, s) { if (f.passives?.[s.id]) return; (f.passives ??= {})[s.id] = { on: true }; PASSIVES[s.id]?.start?.(f, s); } },
   /** Wait until the knight is released (grab). */

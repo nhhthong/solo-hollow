@@ -6,3 +6,4 @@
 Proof: `npm test` 184 passed (frog 18); `npx playwright test` 37 passed. VERIFIED.
 Decisions: D-24, D-25, D-26, N-7.
 Since: The frog's steps are in `src/boss/mechanics/frog.js` (D-45).
+Removed: code and art taken out of the game for a redesign (D-61); last version at 4b5b19d.

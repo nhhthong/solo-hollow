@@ -6,3 +6,4 @@
 Proof: `npm test` 218 passed (firefly 15); 41 e2e pass.
 Decisions: D-31..D-34, N-9.
 Since: `src/boss/firefly.js` is now `src/boss/mechanics/firefly.js`, `fireflyView.js` is in `src/boss/view/` (D-45).
+Removed: code and art taken out of the game for a redesign (D-61); last version at 4b5b19d.

@@ -1,5 +1,7 @@
 # Boss 05 — Huỳnh Mẫu Đèn Tàn (Firefly Matriarch)
 
+> **Bản thiết kế cũ.** Code và hình đã gỡ khỏi game để thiết kế lại (D-61); bản cuối ở commit `4b5b19d`.
+
 `id: firefly` · Độ phức tạp ★★★★★ · Boss cuối · Dạy: đọc **mã chớp sáng**, chiến đấu trong bóng tối, kiên nhẫn chọn thời điểm đánh
 
 ## 1. Khái niệm

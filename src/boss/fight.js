@@ -3,7 +3,7 @@
 import { makeRng } from './rng.js';
 import { phaseOf, applyMutation, pickSkill, DIFFICULTY, TRANSFORM_MS, PLAYER_HIT } from './bossLogic.js';
 import {
-  ARENA, emit, spd, kill, placeAttached, startSkill, endSkill, hitPlayer, damageBoss, endSwarm, currentStep,
+  ARENA, emit, spd, kill, placeAttached, startSkill, endSkill, hitPlayer, damageBoss, currentStep,
   minionCount, bossRect, entRect, touches, clampX, isWaiting,
 } from './sim.js';
 import { STEPS, BEHAVIOURS, PASSIVES } from './mechanics/index.js';
@@ -11,7 +11,7 @@ import { startGrab, holdTick } from './mechanics/grab.js';
 import { CONFIG, overlaps } from '../logic.js';
 
 // What the scene and the tests need besides the loop below: this file is the door to the sim.
-export { ARENA, startSkill, damageBoss, spawn, dmgOf, windupMs, bossRect, entRect, segHitsRect, healBoss, currentStep } from './sim.js';
+export { ARENA, startSkill, damageBoss, spawn, dmgOf, windupMs, bossRect, entRect, healBoss, currentStep } from './sim.js';
 
 /**
  * def: a boss def (src/boss/defs). opts: { seed, difficulty, arena, x }
@@ -156,7 +156,7 @@ function hurtPlayer(f) {
     if (e.onTouch) { behave(e.onTouch, 'touch', f, e); continue; }
     const hit = {
       dmg: e.dmg, sourceX: e.sourceX ?? (e.attached ? b.x : e.x), unblockable: !!e.unblockable,
-      knock: e.knock, status: e.status, noIframes: !!e.grab || !!e.noIframes, ignoreIframes: !!e.ignoreIframes, clears: e.clears, grabs: !!e.grab,
+      knock: e.knock, status: e.status, noIframes: !!e.grab || !!e.noIframes, ignoreIframes: !!e.ignoreIframes, grabs: !!e.grab,
     };
     const landed = hitPlayer(f, hit);
     if (landed) {
@@ -196,10 +196,7 @@ function spearHit(f, spear, swingId) {
       const handler = f.run && f.def.skills[f.run.id] && f.run.onSpear;
       if (handler) STEPS[handler]?.spear?.(f);
       else stabBoss(f);
-      for (const id in f.passives ?? {}) PASSIVES[id]?.spear?.(f, f.passives[id]); // e.g. firefly reflex bleeding
-      emit(f, 'spearHit', { target: 'boss' });
-    } else if (t.proxy) { // the real bee of a stagger swarm
-      stabBoss(f);
+      for (const id in f.passives ?? {}) PASSIVES[id]?.spear?.(f, f.passives[id]);
       emit(f, 'spearHit', { target: 'boss' });
     } else {
       t.hp -= 1;
@@ -224,15 +221,12 @@ export function tick(f, dt, input) {
   f.hitPlayerFn = input.hitPlayer;
   f.power = input.power ?? 1; // damage factor of the next stab that lands (a riposte)
   const moving = Math.abs(input.player.vx ?? 0) > 5 || !input.player.onGround;
-  if (f.player.onGround && !input.player.onGround) f.jumps = (f.jumps ?? 0) + 1; // leaving the floor (larvae count these)
-  if (input.swingId !== undefined && input.swingId !== f.lastSwing) { if (f.lastSwing !== undefined) f.swings = (f.swings ?? 0) + 1; f.lastSwing = input.swingId; }
   f.player = { ...input.player, still: moving ? 0 : f.player.still + dt };
   const b = f.boss;
 
   if (b.state !== 'dead') {
     if (b.state === 'intro' && f.t >= b.until) { b.state = 'idle'; f.idleUntil = Math.max(f.idleUntil, f.t); } // later: the tutorial holds it still
     if (b.state === 'stagger' && f.t >= b.until) {
-      if (f.def.swarm) endSwarm(f);
       b.state = 'idle';
       f.forced = f.def.afterStagger ?? f.forced;
       f.idleUntil = f.t + 150;
@@ -272,8 +266,8 @@ export function snapshot(f) {
   return {
     id: f.def.id, t: f.t, phase: f.phase, state: b.state, skill: f.run?.id ?? null,
     hp: b.hp, maxHp: b.maxHp, x: b.x, y: b.y, w: b.pose?.w ?? b.w, h: b.pose?.h ?? b.h, facing: b.facing,
-    tele: b.tele?.kind ?? null, dmgMul: b.dmgMul, light: f.light ? { ...f.light } : null, hidden: b.hidden, flags: { ...b.flags },
+    tele: b.tele?.kind ?? null, dmgMul: b.dmgMul, hidden: b.hidden, flags: { ...b.flags },
     done: [...f.done], hold: f.hold ? { x: f.hold.x, y: f.hold.y } : null,
-    ents: f.ents.map(e => ({ id: e.id, kind: e.kind, tag: e.tag, x: e.x, y: e.y, w: e.w, h: e.h, live: isLive(e), hp: e.hp, real: e.proxy || undefined, glow: e.glow })),
+    ents: f.ents.map(e => ({ id: e.id, kind: e.kind, tag: e.tag, x: e.x, y: e.y, w: e.w, h: e.h, live: isLive(e), hp: e.hp })),
   };
 }

@@ -2,8 +2,5 @@
 import './timeline.js';
 import './movement.js';
 import './horsefly.js';
-import './frog.js';
-import './wasp.js';
-import './firefly.js';
 
 export { STEPS, BEHAVIOURS, PASSIVES } from './registry.js';

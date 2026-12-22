@@ -69,20 +69,3 @@ export function aimAt(f, e, offsetDeg = 0, speed) {
   const ang = Math.atan2(playerMidY(f) - e.y, p.x - e.x) + (offsetDeg * Math.PI) / 180;
   e.vx = Math.cos(ang) * v; e.vy = Math.sin(ang) * v;
 }
-
-/** Hitboxes along a segment (AABBs can't tilt): boxes of height h whose bottom is lift px above the path. */
-export function segBoxes(f, x0, y0, x1, y1, h, lift, spec) {
-  const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(len / 120));
-  for (let i = 0; i < n; i++) {
-    const t0 = i / n, t1 = (i + 1) / n;
-    const xa = x0 + (x1 - x0) * t0, xb = x0 + (x1 - x0) * t1, ym = y0 + (y1 - y0) * (t0 + t1) / 2;
-    spawn(f, { ...spec, x: (xa + xb) / 2, y: ym - lift - h / 2, w: Math.max(40, Math.abs(xb - xa)), h, vx: 0, vy: 0 });
-  }
-}
-
-/** Turn a drifting entity around at the edges of the arena (margins in px). */
-export function turnBackInside(f, e, { side, top, bottom }) {
-  const a = f.arena;
-  if (e.x < a.minX + side || e.x > a.maxX - side) e.vx = -Math.sign(e.x - midX(f)) * Math.abs(e.vx);
-  if (e.y < a.ceilY + top || e.y > a.groundY - bottom) e.vy = -Math.sign(e.y - (a.ceilY + a.groundY) / 2) * Math.abs(e.vy);
-}

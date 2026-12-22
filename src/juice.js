@@ -99,7 +99,6 @@ export class Juice {
     this.light('ray', { x, y, w: 900, h: 46, color: SPARK.riposte, ms: 240, from: [0.4, 1], to: [1, 0.1] });
     this.say(t('perfect'), this.scene.knight.x, this.scene.knight.body.top - 50);
   }
-  lamp() { this.sound.play('lamp'); this.slow(400, 0.15); this.say(t('lamp'), this.scene.knight.x, this.scene.knight.body.top - 50); }
   shield() { const k = this.scene.knight; return [k.x + k.state.facing * 48, k.body.center.y]; }
 
   /* ---- the boss: cue 'boss' carries the sim's events (fight.js) ---- */
@@ -111,7 +110,6 @@ export class Juice {
       this.say(Math.round(e.dmg), this.hitAt[0], this.hitAt[1] - 70);
     } else if (e.type === 'entBroken') this.sound.play('break');
     else if (e.type === 'land' || e.type === 'slam' || e.type === 'wallHit') this.sound.play('slam');
-    else if (e.type === 'blink') this.light('ray', { x: (e.x0 + e.x1) / 2, y: (e.y0 + e.y1) / 2 - 90, w: Math.hypot(e.x1 - e.x0, e.y1 - e.y0) * 1.15, h: 120, angle: (Math.atan2(e.y1 - e.y0, e.x1 - e.x0) * 180) / Math.PI, color: STEEL, ms: 260, from: [0.8, 1], to: [1, 0.15] });
     else if (e.type === 'transform') { this.sound.play('roar'); this.sound.music(e.phase); }
     else if (e.type === 'dead') { this.sound.play('riposte'); this.slow(900, 0.25); this.shake(500, 0.008); this.impact(true); }
   }

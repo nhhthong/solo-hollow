@@ -1,7 +1,7 @@
 // The knight on the stage: sprite, state machine (logic.js step), HP, guard and spear, driven once per frame.
 import {
   CONFIG, SHEETS, ANIMS, GUARD, COMBO, FLURRY_MS, flurryBox, initialState, step, applyDamage, newCombat, resolveHit,
-  guardStep, dotDamage, activeDots, activeFx, confuseInput, knightSlow, PERFECT,
+  guardStep, dotDamage, activeDots, PERFECT,
 } from './logic.js';
 import { trophyOf } from './trophies.js';
 import { Swing, isSwing } from './swing.js';
@@ -53,21 +53,17 @@ export class Knight {
     this.feet = null;            // body bottom − sprite y, for pinning during a grab
   }
 
-  /** What a fight starts with anew: trophy charges, the shield's rest. */
+  /** What a fight starts with anew: the shield's rest. */
   freshLife() {
     this.blockAt = -1e9;   // when the shield last went up
     this.perfect = false;  // the shield going up now makes a perfect block
-    this.lampUsed = false;
-    this.airJumps = 0;
-    this.jumpHeld = false;
     this.wasAir = false;
-    this.swingPower = 1;   // of the running swing (Ronin's Patience)
   }
 
   cue(type, data) { this.scene.events.emit('cue', type, data); }
 
-  /** Damage factor of the next stab that lands: a riposte, or Ronin's Patience. */
-  get power() { return this.scene.gt < this.combat.riposteUntil ? PERFECT.power : this.swingPower; }
+  /** Damage factor of the next stab that lands: more for a riposte. */
+  get power() { return this.scene.gt < this.combat.riposteUntil ? PERFECT.power : 1; }
 
   /** That stab landed. */
   spendPower() {
@@ -76,20 +72,6 @@ export class Knight {
       const { riposteHeal } = trophyOf(this.trophy);
       if (riposteHeal) this.heal(riposteHeal);
     }
-    this.swingPower = 1;
-  }
-
-  /** HP ran out: Last Lamp saves the knight once a fight, else they die. */
-  outOfHp() {
-    const { lampHp } = trophyOf(this.trophy);
-    if (lampHp && !this.lampUsed) {
-      this.lampUsed = true;
-      this.hp = lampHp;
-      this.clearEffects();
-      this.combat.iUntil = this.scene.gt + 1500;
-      this.hud.update(this.hp);
-      this.cue('lamp');
-    } else this.scene.events.emit('playerDead');
   }
 
   get body() { return this.sprite.body; }
@@ -140,7 +122,7 @@ export class Knight {
       this.cue('perfect');
     } else if (r.blocked) this.cue('blocked');
     else if (r.dmg > 0) this.cue('hurt', { dmg: r.dmg });
-    if (this.hp <= 0) this.outOfHp();
+    if (this.hp <= 0) this.scene.events.emit('playerDead');
     return r;
   }
 
@@ -159,7 +141,6 @@ export class Knight {
     return {
       x: b.center.x, left: b.left, right: b.right, top: b.top, bottom: b.bottom,
       vx: b.velocity.x, onGround: b.blocked.down, mode: this.state.mode, facing: this.state.facing,
-      fx: activeFx(this.combat, this.scene.gt),
     };
   }
 
@@ -191,24 +172,20 @@ export class Knight {
     this.hud.update(this.hp);
   }
 
-  /** Stop every status effect (damage over time, blind, mark…). */
-  clearEffects() { this.combat.dots = {}; this.combat.fx = {}; }
+  /** Stop the damage over time. */
+  clearEffects() { this.combat.dots = {}; }
 
   /** Move, block and swing for one frame. ms: game time; held: the boss has grabbed them; slow: { speed, jump } or null. */
   update(input, ms, { held, slow }) {
     const p = this.sprite, prev = this.state, c = this.combat, gt = this.scene.gt;
     const hurt = held ? { vx: 0, vy: null } : gt < c.hurtUntil ? c.hurt : null;
-    const fx = activeFx(this.combat, gt);
     this.combat = guardStep(this.combat, gt, ms); // shield stamina refills
     if (prev.mode === 'flurry' && gt - this.swing.start >= FLURRY_MS) this.animDone = true; // its anim loops: timed
     const swinging = isSwing(prev.mode);
     const { attack, flurry } = this.swing.press(input.attack, { swinging, done: this.animDone }, gt);
-    const jumpPressed = input.jump && !this.jumpHeld, onGround = p.body.blocked.down;
-    this.jumpHeld = input.jump;
-    if (onGround) this.airJumps = trophyOf(this.trophy).airJumps ?? 0;
-    const next = step(prev, confuseInput({ ...input, attack }, fx.includes('confuse')), {
+    const onGround = p.body.blocked.down;
+    const next = step(prev, { ...input, attack }, {
       onGround,
-      airJump: jumpPressed && !onGround && this.airJumps > 0,
       vy: p.body.velocity.y,
       animDone: this.animDone,
       flurry,
@@ -217,12 +194,12 @@ export class Knight {
       stunned: gt < this.combat.stunUntil,
       guardBroken: this.combat.guardBroken,
       dead: this.hp <= 0,
-      slow: knightSlow(slow, fx), // mud (horsefly S7), numb (wasp S7)
+      slow, // mud (horsefly S7)
     });
     if (hurt && hurt.vy !== null) this.combat.hurt = { ...hurt, vy: null }; // launch once, then gravity
     p.setVelocityX(next.vx);
     if (next.vy !== null) p.setVelocityY(next.vy);
-    if (next.mode === 'jump' && next.vy !== null) { if (!onGround) this.airJumps--; this.cue('jump'); }
+    if (next.mode === 'jump' && next.vy !== null) this.cue('jump');
     if (onGround && this.wasAir) this.cue('land');
     this.wasAir = !onGround;
     p.setFlipX(next.facing < 0);
@@ -233,8 +210,6 @@ export class Knight {
       p.play(next.mode);
       if (next.mode === 'blockIn') { this.perfect = gt - this.blockAt >= PERFECT.restMs; this.blockAt = gt; }
       if (isSwing(next.mode)) {
-        const { patientMs, power } = trophyOf(this.trophy);
-        this.swingPower = patientMs && gt - this.swing.endAt >= patientMs ? power : 1;
         this.swing.begin(next.mode, gt);
         this.cue('swing', { mode: next.mode });
       }
@@ -243,14 +218,14 @@ export class Knight {
     p.setAlpha(gt < c.iUntil && next.mode !== 'dead' ? (Math.floor(gt / 80) % 2 ? 0.35 : 1) : 1);
   }
 
-  /** After the boss's turn: bleed / poison (D-7), shadow, guard bar and streaks, then close the frame. */
+  /** After the boss's turn: bleed (D-7), shadow, guard bar and streaks, then close the frame. */
   lateUpdate(ms) {
     const p = this.sprite, gt = this.scene.gt;
     const bleed = this.hp > 0 ? dotDamage({ ...this.combat, god: this.god }, gt, ms) : 0;
     if (bleed > 0) {
       this.hp = Math.max(0, this.hp - bleed);
       this.hud.update(this.hp);
-      if (this.hp <= 0) this.outOfHp();
+      if (this.hp <= 0) this.scene.events.emit('playerDead');
     }
     this.shadow.setPosition(p.x, p.body.bottom).setAlpha(p.body.blocked.down ? 0.4 : 0);
     this.drawGuard(ms);
@@ -268,8 +243,7 @@ export class Knight {
     if (!m.visible) return;
     const x = p.x - this.state.facing * 52, y = p.body.top + 26 + Math.sin(gt / 380) * 9;
     m.setPosition(m.x + (x - m.x) * 0.14, m.y + (y - m.y) * 0.14);
-    const { patientMs } = trophyOf(this.trophy), ready = riposte || (patientMs && gt - this.swing.endAt >= patientMs);
-    m.setTint(riposte ? 0xfff0c8 : color).setAlpha(ready ? 1 : 0.7).setScale(ready ? 2.4 + 0.4 * Math.sin(gt / 60) : 1.4);
+    m.setTint(riposte ? 0xfff0c8 : color).setAlpha(riposte ? 1 : 0.7).setScale(riposte ? 2.4 + 0.4 * Math.sin(gt / 60) : 1.4);
   }
 
   /** Cue each stab as its light should show: the slash just before its hit window, the flurry stab by stab. */
@@ -325,7 +299,7 @@ export class Knight {
       displayWidth: p.displayWidth, displayHeight: p.displayHeight,
       hp: this.hp,
       guard: c.guard, guardBroken: c.guardBroken, stunned: gt < c.stunUntil,
-      iframes: gt < c.iUntil, dots: activeDots(c, gt), fx: activeFx(c, gt), hurt: this.state.mode === 'hurt', alpha: p.alpha,
+      iframes: gt < c.iUntil, dots: activeDots(c, gt), hurt: this.state.mode === 'hurt', alpha: p.alpha,
       swingId: this.swing.id, combo: this.swing.combo, spear: this.spear(), spears: this.spears().length, god: this.god,
       riposte: gt < c.riposteUntil, trophy: this.trophy,
     };

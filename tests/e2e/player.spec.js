@@ -126,21 +126,6 @@ test('Vietnamese is one tap away and stays', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
 });
 
-test('Last Lamp saves the knight once', async ({ page }) => {
-  await openGame(page);
-  await startBoss(page, 'dummy');
-  const die = () => page.evaluate(() => {
-    const { knight } = window.__ak.scene;
-    knight.trophy = 'firefly'; knight.god = false; knight.combat.iUntil = 0;
-    knight.hit({ dmg: 999, sourceX: 0, ignoreIframes: true, unblockable: true });
-    return knight.hp;
-  });
-  expect(await die()).toBe(20);
-  expect(await die()).toBe(0);
-  await expect(page.locator('#resTitle')).toHaveText('Defeat', { timeout: 60000 }); // 1.5 s of game time: long at a few fps
-  await expect(page.locator('#retry')).toBeFocused();
-});
-
 test('the engine failing to load says so', async ({ page }) => {
   await page.route(/phaser/, r => r.abort());
   await page.goto('/');

@@ -13,7 +13,7 @@ CUTS = {
     'riposte1': ('hit-crit', 20, 560), 'block1': ('hit-wood', 0, 200), 'perfect1': ('clash-sword', 30, 500),
     'hurt1': ('hurt-thud', 0, 280), 'guardBreak1': ('break-crate', 0, 480),
     'jump1': ('jump-soft', 0, 300), 'land1': ('land-soft', 0, 200), 'break1': ('egg-crack', 80, 600),
-    'slam1': ('impact-slam', 220, 330), 'roar1': ('lion-roar', 70, 1700), 'lamp1': ('heal-glow', 30, 1300),
+    'slam1': ('impact-slam', 220, 330), 'roar1': ('lion-roar', 70, 1700),
     'win1': ('sting-soft', 0, 2200), 'lose1': ('lose-descend', 0, 3000),
 }
 

@@ -7,16 +7,12 @@ import { bossName } from '../../lang.js';
 import { BossArt } from './bossArt.js';
 import { BossHud } from './bossHud.js';
 import { KnightFx } from './knightFx.js';
-import { FireflyView } from './fireflyView.js';
 import { HitboxOverlay, bindDevKeys } from './devTools.js';
-import { drawBody, drawStars, drawShadow, drawEnt, drawRain, drawDiveLine, drawGlint } from './greybox.js';
-import { glintAt } from '../art/index.js';
+import { drawBody, drawStars, drawEnt } from './greybox.js';
 
-const DEPTH = { boss: 4.8, ents: 6, blind: 23, debug: 25 };
-/** Bosses that need a layer of their own (darkness and lights), by def.look.body. */
-const OVERLAYS = { firefly: FireflyView };
+const DEPTH = { boss: 4.8, ents: 6, debug: 25 };
 /** Camera shake per fight event: [ms, intensity]. */
-const SHAKES = { wallHit: [140, 0.004], land: [140, 0.004], transform: [400, 0.006], cut: [100, 0.003], slam: [140, 0.005] };
+const SHAKES = { wallHit: [140, 0.004], land: [140, 0.004], transform: [400, 0.006], slam: [140, 0.005] };
 
 export class BossArena {
   constructor(scene, knight, { dev = false } = {}) {
@@ -25,18 +21,16 @@ export class BossArena {
     this.fight = null;
     this.pending = null; // the fight waiting for its art
     this.result = null;
-    this.reduceFlashes = false; // flash codes as a steady lamp + symbol (settings checkbox)
+    this.reduceFlashes = false; // settings checkbox, read by juice.js
     this.timescale = 1;
     this.flashUntil = 0;
     this.lockUntil = 0;
-    this.glintUntil = 0;
     this.g = scene.add.graphics().setDepth(DEPTH.boss);
     this.ge = scene.add.graphics().setDepth(DEPTH.ents);
     this.hitboxes = new HitboxOverlay(scene, DEPTH.debug);
-    this.knightFx = new KnightFx(scene, DEPTH.blind);
+    this.knightFx = new KnightFx(scene);
     this.hud = new BossHud(scene);
     this.art = new BossArt(scene, DEPTH);
-    this.overlay = null;
     scene.events.on('playerDead', () => this.finish('lose'));
     scene.events.on('cue', type => { if (type === 'hurt') this.stats.hits++; if (type === 'perfect') this.stats.perfects++; });
     this.stats = { hits: 0, perfects: 0 }; // of this fight, for the result screen
@@ -71,7 +65,6 @@ export class BossArena {
     this.fight = createFight(def, { seed, difficulty });
     this.result = null;
     this.stats = { hits: 0, perfects: 0 };
-    this.setOverlay(OVERLAYS[def.look?.body]);
     this.art.select(id);
     this.hud.show(bossName(def));
     this.knight.reset(500);
@@ -83,22 +76,16 @@ export class BossArena {
   stop() {
     const sc = this.scene, k = this.knight;
     this.fight = null; this.result = null; this.pending = null;
-    this.setOverlay(null);
     this.g.clear(); this.ge.clear(); this.hitboxes.g.clear();
     this.art.select(null);
     this.hud.hide();
     sc.followKnight();
     if (k.hp <= 0) k.reset(k.x);
-    k.clearEffects(); this.knightFx.clear(); // leaving the fight stops bleeding and poison
+    k.clearEffects(); // leaving the fight stops the bleeding
     sc.events.emit('bossResult', null);
   }
 
   retry() { return this.start(this.id, this.difficulty); }
-
-  setOverlay(View) {
-    this.overlay?.destroy();
-    this.overlay = View ? new View(this) : null;
-  }
 
   finish(kind) {
     if (!this.fight || this.result) return;
@@ -133,40 +120,30 @@ export class BossArena {
       this.hud.hit((100 * (e.dmg ?? 10)) / this.fight.boss.maxHp);
     }
     if (e.type === 'lock') this.lockUntil = gt + 200;
-    if (e.type === 'glint') this.glintUntil = gt + 160;
     if (e.type === 'dead') this.finish('win');
-    if (e.type === 'healPlayer') this.knight.heal(e.amt); // firefly S4: a lure broken in time
-    this.art.playEvent(e.type, this.fight.boss, this.fight.arena.groundY, this.knight.x);
+    this.art.playEvent(e.type, this.fight.boss.x, this.fight.arena.groundY);
   }
 
   draw() {
     const f = this.fight, s = snapshot(f), art = this.art, look = f.def.look ?? {}, gt = this.scene.gt;
     this.g.clear(); this.ge.clear();
     const p = {
-      gt, g: this.g, ge: this.ge, fight: f, look, overlay: this.overlay, lockUntil: this.lockUntil, glintUntil: this.glintUntil,
+      gt, g: this.g, ge: this.ge, fight: f, look, lockUntil: this.lockUntil,
       color: look.phaseColors?.[s.phase - 1] ?? look.color ?? 0x7a6a8a, accent: look.accent ?? 0xd0c0e0,
     };
     const alpha = this.bodyAlpha(s);
     if (alpha > 0) {
       const flash = gt < this.flashUntil || (s.state === 'transform' && !art.active && Math.floor(gt / 90) % 2); // art: its transform anim + a gold glow instead
-      if (f.def.shadow) drawShadow(p, s.x, s.y, alpha);
       if (art.active) art.draw(f, s, { alpha, flash, deadAt: this.deadAt });
       else drawBody(p, s, alpha, flash);
-      const glint = art.active && gt < this.glintUntil && glintAt(this.id);
-      if (glint) drawGlint(this.ge, s.x + s.facing * glint.x, s.y + glint.y);
       if (s.state === 'stagger' || s.flags.stunned) drawStars(p, s);
     }
     if (alpha <= 0 || !art.active) art.hideBody();
     for (const e of f.ents) {
       if (e.attached && (e.kind === 'hitbox' || (art.active && e.kind !== 'cone'))) continue; // with art the sprite shows the hit; a cone is an effect area
-      const drawn = art.drawEnt(e); // the overlay may add its light to a sprite
-      if (drawn || this.overlay?.owns(e)) continue;
-      drawEnt(p, e, s);
+      if (!art.drawEnt(e)) drawEnt(p, e, s);
     }
     art.sweep();
-    if (s.flags.rain) drawRain(p);
-    this.overlay?.draw(f, s);
-    drawDiveLine(p);
     this.knightFx.draw(this.knight, art);
     this.hud.draw(s);
     this.hitboxes.draw(f, this.knight);

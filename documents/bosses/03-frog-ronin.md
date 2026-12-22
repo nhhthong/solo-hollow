@@ -1,5 +1,7 @@
 # Boss 03 — Vũ Kiếm Lãng Khách (Frog Ronin)
 
+> **Bản thiết kế cũ.** Code và hình đã gỡ khỏi game để thiết kế lại (D-61); bản cuối ở commit `4b5b19d`.
+
 `id: frog` · Độ phức tạp ★★★ · Dạy: đọc thế kiếm, **không chém bừa** (thế phản đòn), nhảy đúng nhịp chớp kiếm
 
 ## 1. Khái niệm

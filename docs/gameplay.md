@@ -42,9 +42,6 @@ The straw dummy's first fight is the tutorial (`src/tutorial.js`): neither side 
 A boss's art loads when its first fight starts, so the page itself opens fast.
 
 - Horsefly: its lance makes the knight bleed 2 HP/s; its mud slows running by 35% and jumps by 20%.
-- Frog: from 25% health its hits poison for 3 HP/s.
-- Wasp: its mist blinds; its sting numbs, then swaps left and right.
-- Firefly: larvae that latch on let go after 2 jumps or 2 swings.
 
 The full rules are in [documents/bosses](../documents/bosses/README.md).
 
@@ -62,7 +59,7 @@ Open the page with `?dev=1`:
 
 | Key | Does |
 |---|---|
-| `T` `Y` `U` `I` `O` `P` | start the dummy, or bosses 1 to 5 |
+| `T` `Y` `U` | start the dummy, the beetle or the horsefly |
 | `1` to `4` | jump to a phase |
 | `Shift` + `1` to `7` | force a skill |
 | `G` | god mode |

@@ -4,7 +4,7 @@
 /* cue: [number of takes (a random one plays), volume]. Files: assets/sfx/<cue><1..n>.mp3, cut by tools/sfx.py. */
 export const SAMPLES = {
   swing: [3, 0.1], hit: [2, 0.5], riposte: [1, 0.55], block: [1, 0.5], perfect: [1, 0.45], hurt: [1, 0.4], guardBreak: [1, 0.65],
-  jump: [1, 0.15], land: [1, 0.15], break: [1, 0.25], slam: [1, 0.6], roar: [1, 0.35], lamp: [1, 0.8], win: [1, 0.7], lose: [1, 0.5],
+  jump: [1, 0.15], land: [1, 0.15], break: [1, 0.25], slam: [1, 0.6], roar: [1, 0.35], win: [1, 0.7], lose: [1, 0.5],
 };
 
 /* A recipe is a list of tones: { f: [from, to] Hz, ms, vol, type, at: ms after the start } */
