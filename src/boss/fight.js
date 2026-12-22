@@ -3,7 +3,7 @@
 import { makeRng } from './rng.js';
 import { phaseOf, applyMutation, pickSkill, DIFFICULTY, TRANSFORM_MS, PLAYER_HIT } from './bossLogic.js';
 import {
-  ARENA, emit, spd, dmgOf, kill, placeAttached, startSkill, endSkill, hitPlayer, damageBoss, endSwarm, currentStep,
+  ARENA, emit, spd, kill, placeAttached, startSkill, endSkill, hitPlayer, damageBoss, endSwarm, currentStep,
   minionCount, bossRect, entRect, touches, clampX, isWaiting,
 } from './sim.js';
 import { STEPS, BEHAVIOURS, PASSIVES } from './mechanics/index.js';
@@ -144,6 +144,7 @@ function updateEnts(f, dt) {
 
 const isLive = e => !e.dead && !isWaiting(e) && !e.harmless;
 
+/** Only attacks hurt: hitboxes, projectiles, minions. The boss's body itself never does (D-57). */
 function hurtPlayer(f) {
   const p = f.player, b = f.boss;
   if (f.hold) return;
@@ -168,11 +169,6 @@ function hurtPlayer(f) {
       return;
     }
     if (e.dieOnHit && e.dieOnBlock) kill(f, e);
-  }
-  const attacking = f.ents.some(e => e.attached && !e.dead && e.dmg > 0); // an attack hitbox replaces body contact while it lasts
-  const bodyHurts = f.def.contactDmg && !['dead', 'transform', 'intro'].includes(b.state) && !b.hidden && !b.noContact && !attacking;
-  if (bodyHurts && overlaps(bossRect(b), p)) {
-    hitPlayer(f, { dmg: dmgOf(f, f.def.contactDmg), sourceX: b.x, status: f.def.mods?.contactStatus });
   }
 }
 

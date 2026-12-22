@@ -47,7 +47,7 @@ export const pixel = (page, x, y) => page.evaluate(([x, y]) => {
 
 // Wait until a predicate over the game state is true. Frame-rate independent:
 // headless Chromium renders in software and can run well below 60 fps.
-export function until(page, predicate, arg, timeout = 40000) {
+export function until(page, predicate, arg, timeout = 60000) {
   return page.waitForFunction(([src, a]) => {
     const s = window.__ak.state();
     return s && new Function('s', 'a', `return (${src})(s, a)`)(s, a);

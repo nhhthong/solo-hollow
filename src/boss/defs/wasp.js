@@ -21,7 +21,7 @@ const clones = (n, extra = {}) => [
 ];
 
 export default {
-  id: 'wasp', name: 'Wasp Shinobi', hpHits: 55, contactDmg: 10,
+  id: 'wasp', name: 'Wasp Shinobi', hpHits: 55,
   size: { w: 100, h: 150 }, flying: true, hoverY: 380, shadow: true,
   walk: { speed: 260, stopAt: 350, rise: 500 },
   stagger: { hits: 8, windowMs: 6000, ms: 1500 },

@@ -18,7 +18,7 @@ Ong vò vẽ cái — sát thủ của tổ giấy. Ngòi chích là ống đẻ
 | Thông số | Giá trị |
 |---|---|
 | HP | **N = 55** (550) — nhanh, khó bắt |
-| Va chạm | 10 |
+| Va chạm | không mất máu, chỉ đòn đánh mới gây sát thương (D-57) |
 | Stagger | 8 nhát / 6 s → **vỡ thành bầy ong nhỏ** bay tán loạn 1500 ms (con có viền đỏ là thật, chém con đó tính sát thương) |
 | Đòn mở màn | S1 Phi Châm · Sau stagger: luôn S2 Bổ Nhào |
 | Trạng thái | Bay lượn, bám tường, đứng đất ngắn |

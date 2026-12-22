@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createFight, tick, damageBoss, startSkill, snapshot } from '../../src/boss/fight.js';
 import { validateDef, PLAYER_HIT, STAGGER_CAP } from '../../src/boss/bossLogic.js';
 import dummy from '../../src/boss/defs/dummy.js';
+import { ROSTER } from '../../src/boss/defs/index.js';
 import { simulate, knightRect, countEv } from './bossSim.js';
 
 const idleIn = (f, ms, x = 400, extra = {}) => {
@@ -13,6 +14,20 @@ const idleIn = (f, ms, x = 400, extra = {}) => {
 describe('dummy def', () => {
   it('passes the schema (not a roster boss)', () => {
     expect(validateDef(dummy, { boss: false })).toEqual([]);
+  });
+});
+
+describe("a boss's body (D-57)", () => {
+  it.each(ROSTER.map(({ def }) => [def.id, def]))('%s: a knight inside it loses no health while it rests or winds up', (id, def) => {
+    const f = createFight(def), hits = [];
+    f.boss.state = 'idle'; f.idleUntil = 2000;
+    const inside = () => ({ player: { ...knightRect(f.boss.x, f.boss.y), onGround: false }, hitPlayer: h => { hits.push(h); return true; } });
+    let windup = 0;
+    while (f.t < 6000 && !hits.length && !(windup && !f.boss.tele)) { tick(f, 16, inside()); if (f.boss.tele) windup++; }
+    expect(windup).toBeGreaterThan(0);
+    // The loop ends with the windup: only the attack itself, with its own hitbox, may have landed by then.
+    expect(hits.length === 0 || !f.boss.tele).toBe(true);
+    expect(f.t).toBeGreaterThan(2000);
   });
 });
 

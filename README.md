@@ -34,10 +34,9 @@ The first fight teaches the moves.
 | Beetle Warlord | a charge that gets its horn stuck in the wall | blocking costs half the guard |
 | Horsefly Butcher | a lance that makes you bleed, mud that slows you | a riposte heals 8 HP |
 | Frog Ronin | a dash 300 ms after the blade glints | the first stab after a pause does double |
-| Wasp Shinobi | clones: only the real one casts a shadow | jump again in the air |
 | Firefly Matriarch | darkness, and a lamp that flashes the next attack | survive one killing blow a fight |
 
-The wasp is fully playable but still drawn as simple shapes.
+A fifth boss, the Wasp Shinobi, stays hidden until its art is done. With `?dev=1` in the address, key `O` starts it.
 
 If flashing lights bother you, turn on **Reduce flashes** in the menu.
 
@@ -64,5 +63,7 @@ Every push to `main` runs the unit tests and publishes the game to GitHub Pages.
 ## Credits
 
 - Slash and hit lights: [Kenney's Particle Pack](https://kenney.nl/assets/particle-pack), CC0
+- Sound effects: [earshot](https://github.com/Leonxlnx/earshot) by Leon Lin, MIT ([notice](assets/AUDIO-LICENSES.md))
+- Boss music: [Epic Boss Battle](https://opengameart.org/content/boss-battle-music) by Juhani Junkala (SubspaceAudio), CC0
 - Menu fonts: [Alegreya](https://github.com/huertatipografica/Alegreya) by Huerta Tipográfica, [SIL OFL](assets/fonts/OFL.txt)
 - Claude Code skills in `.claude/skills/`: [nhhthong/skills](https://github.com/nhhthong/skills), see [SOURCE.md](.claude/skills/SOURCE.md)

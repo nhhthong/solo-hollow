@@ -37,7 +37,7 @@ const maggot = {
 };
 
 export default {
-  id: 'horsefly', name: 'Horsefly Butcher', hpHits: 60, contactDmg: 12,
+  id: 'horsefly', name: 'Horsefly Butcher', hpHits: 60,
   size: { w: 180, h: 150 }, flying: true, hoverY: 330, slamY: 300,
   walk: { speed: 220, stopAt: 220, rise: 400 },
   stagger: { hits: 8, windowMs: 6000, ms: 1500 },

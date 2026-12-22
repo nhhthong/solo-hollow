@@ -20,7 +20,7 @@ const wave = (h, speed, dmg, life) => ({
 });
 
 export default {
-  id: 'beetle', name: 'Beetle Warlord', hpHits: 70, contactDmg: 10,
+  id: 'beetle', name: 'Beetle Warlord', hpHits: 70,
   size: { w: 200, h: 260 }, walk: { speed: 160, stopAt: 300 },
   stagger: { hits: 10, windowMs: 6000, ms: 1500 },
   opener: 'stomp', afterStagger: 'stridulate',

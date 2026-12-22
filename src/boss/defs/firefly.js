@@ -16,7 +16,7 @@ const dash = [
 ];
 
 export default {
-  id: 'firefly', name: 'Firefly Matriarch', hpHits: 60, contactDmg: 10,
+  id: 'firefly', name: 'Firefly Matriarch', hpHits: 60,
   size: { w: 170, h: 90 }, flying: true, hoverY: HOVER,
   walk: { speed: 220, stopAt: 400, rise: 450 },
   stagger: { hits: 9, windowMs: 6000, ms: 1500 }, // the lamp goes out and she drops (arena dark)
