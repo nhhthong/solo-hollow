@@ -155,7 +155,7 @@ function hurtPlayer(f) {
     if (e.onTouch) { behave(e.onTouch, 'touch', f, e); continue; }
     const hit = {
       dmg: e.dmg, sourceX: e.sourceX ?? (e.attached ? b.x : e.x), unblockable: !!e.unblockable,
-      knock: e.knock, status: e.status, noIframes: !!e.grab || !!e.noIframes, ignoreIframes: !!e.ignoreIframes, clears: e.clears,
+      knock: e.knock, status: e.status, noIframes: !!e.grab || !!e.noIframes, ignoreIframes: !!e.ignoreIframes, clears: e.clears, grabs: !!e.grab,
     };
     const landed = hitPlayer(f, hit);
     if (landed) {
@@ -181,6 +181,12 @@ function spearHits(f, spears) {
   for (const { box, id } of spears) if (box && id !== undefined) spearHit(f, box, id);
 }
 
+/** One stab into the boss. A riposte's extra power is spent once, and only when it did damage. */
+function stabBoss(f) {
+  const dmg = damageBoss(f, PLAYER_HIT * f.power);
+  if (f.power > 1 && dmg > 0) { f.power = 1; emit(f, 'powerHit', { dmg }); }
+}
+
 function spearHit(f, spear, swingId) {
   const b = f.boss;
   const targets = [];
@@ -193,11 +199,11 @@ function spearHit(f, spear, swingId) {
     if (t === 'boss') {
       const handler = f.run && f.def.skills[f.run.id] && f.run.onSpear;
       if (handler) STEPS[handler]?.spear?.(f);
-      else damageBoss(f, PLAYER_HIT);
+      else stabBoss(f);
       for (const id in f.passives ?? {}) PASSIVES[id]?.spear?.(f, f.passives[id]); // e.g. firefly reflex bleeding
       emit(f, 'spearHit', { target: 'boss' });
     } else if (t.proxy) { // the real bee of a stagger swarm
-      damageBoss(f, PLAYER_HIT);
+      stabBoss(f);
       emit(f, 'spearHit', { target: 'boss' });
     } else {
       t.hp -= 1;
@@ -212,7 +218,7 @@ function spearHit(f, spear, swingId) {
 }
 
 /**
- * One frame. input: { player: { x, left, right, top, bottom, vx, onGround, mode, facing }, spear, swingId, hitPlayer(hit) -> bool }
+ * One frame. input: { player: { x, left, right, top, bottom, vx, onGround, mode, facing }, spear, swingId, power, hitPlayer(hit) -> bool }
  * Returns the events of this frame (also in f.events).
  */
 export function tick(f, dt, input) {
@@ -220,6 +226,7 @@ export function tick(f, dt, input) {
   f.t += dt;
   f.slow = null; // set by passives (mud) for the scene to slow the knight
   f.hitPlayerFn = input.hitPlayer;
+  f.power = input.power ?? 1; // damage factor of the next stab that lands (a riposte)
   const moving = Math.abs(input.player.vx ?? 0) > 5 || !input.player.onGround;
   if (f.player.onGround && !input.player.onGround) f.jumps = (f.jumps ?? 0) + 1; // leaving the floor (larvae count these)
   if (input.swingId !== undefined && input.swingId !== f.lastSwing) { if (f.lastSwing !== undefined) f.swings = (f.swings ?? 0) + 1; f.lastSwing = input.swingId; }

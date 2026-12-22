@@ -95,7 +95,7 @@ test.describe('boss fight (M0)', () => {
     expect((await boss(page)).hp).toBe(hp0 - 10);
     await page.evaluate(() => window.__boss.arena().hurt(999));
     await expect(page.locator('#result')).toBeVisible({ timeout: 30000 });
-    await expect(page.locator('#resTitle')).toHaveText('Chiến thắng');
+    await expect(page.locator('#resTitle')).toHaveText('Victory');
     await page.click('#retry');
     await expect(page.locator('#result')).toBeHidden();
     expect(await boss(page)).toMatchObject({ hp: 120, state: 'intro', done: [] });
@@ -123,7 +123,7 @@ test.describe('boss fight (M0)', () => {
     await startDummy(page);
     await page.evaluate(() => window.__ak.scene.knight.hit({ dmg: 999, sourceX: 0 }));
     await expect(page.locator('#result')).toBeVisible({ timeout: 30000 });
-    await expect(page.locator('#resTitle')).toHaveText('Bại trận');
+    await expect(page.locator('#resTitle')).toHaveText('Defeat');
     await page.click('#leave');
     const s = await state(page);
     expect(s.boss).toBeNull();
@@ -161,7 +161,7 @@ test.describe('boss 01 beetle', () => {
 
   test('is in the Boss menu and opens with the stomp', async ({ page }) => {
     await page.click('#bossBtn');
-    await expect(page.locator('[data-boss=beetle]')).toHaveText('Độc Giác Đại Tướng');
+    await expect(page.locator('[data-boss=beetle]')).toHaveText('Beetle Warlord');
     await page.click('[data-boss=beetle]');
     await until(page, s => s.boss && s.boss.id === 'beetle' && s.boss.maxHp === 700);
     await until(page, s => s.boss.skill === 'stomp', null, 30000);
@@ -229,7 +229,7 @@ test.describe('boss 02 horsefly', () => {
 
   test('is in the Boss menu, hovers and opens with the hammer slam', async ({ page }) => {
     await page.click('#bossBtn');
-    await expect(page.locator('[data-boss=horsefly]')).toHaveText('Mòng Đồ Tể');
+    await expect(page.locator('[data-boss=horsefly]')).toHaveText('Horsefly Butcher');
     await page.click('[data-boss=horsefly]');
     await until(page, s => s.boss && s.boss.id === 'horsefly' && s.boss.maxHp === 600 && s.boss.y === 330);
     await until(page, s => s.boss.skill === 'hammerSlam', null, 30000);
@@ -322,7 +322,7 @@ test.describe('boss 03 frog', () => {
 
   test('is in the Boss menu and opens with the still stance', async ({ page }) => {
     await page.click('#bossBtn');
-    await expect(page.locator('[data-boss=frog]')).toHaveText('Vũ Kiếm Lãng Khách');
+    await expect(page.locator('[data-boss=frog]')).toHaveText('Frog Ronin');
     await page.click('[data-boss=frog]');
     await until(page, s => s.boss && s.boss.id === 'frog' && s.boss.maxHp === 650);
     await until(page, s => s.boss.skill === 'stillStance' && s.boss.tele === 'counter', null, 30000);
@@ -355,7 +355,7 @@ test.describe('boss 04 wasp', () => {
 
   test('is in the Boss menu, hovers and opens with the needle fan', async ({ page }) => {
     await page.click('#bossBtn');
-    await expect(page.locator('[data-boss=wasp]')).toHaveText('Ảnh Châm Nhẫn Giả');
+    await expect(page.locator('[data-boss=wasp]')).toHaveText('Wasp Shinobi');
     await page.click('[data-boss=wasp]');
     await until(page, s => s.boss && s.boss.id === 'wasp' && s.boss.maxHp === 550);
     await until(page, s => s.boss.ents.some(e => e.kind === 'needle'), null, 30000);
@@ -389,7 +389,7 @@ test.describe('boss 05 firefly', () => {
 
   test('is in the Boss menu, dims the arena and opens with the cold beams', async ({ page }) => {
     await page.click('#bossBtn');
-    await expect(page.locator('[data-boss=firefly]')).toHaveText('Huỳnh Mẫu Đèn Tàn');
+    await expect(page.locator('[data-boss=firefly]')).toHaveText('Firefly Matriarch');
     await page.click('#reduceFlashes');
     expect(await page.evaluate(() => [window.__boss.arena().reduceFlashes, localStorage.getItem('ak.reduceFlashes')]))
       .toEqual([true, '1']);

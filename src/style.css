@@ -23,6 +23,7 @@ svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-lin
 #view{position:relative}
 #game{width:100%;aspect-ratio:2/1;overflow:hidden;background:#14112a}
 #game canvas{display:block}
+#keys i{font-style:normal}
 #keys{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 24px;margin-top:14px;color:var(--dim)}
 kbd{display:inline-block;min-width:26px;margin-right:4px;padding:0 7px;border:1px solid var(--bronze-dark);border-bottom-width:3px;border-radius:5px;background:var(--plate);color:var(--ink);font:inherit;font-size:15px;text-align:center}
 
@@ -35,6 +36,12 @@ kbd{display:inline-block;min-width:26px;margin-right:4px;padding:0 7px;border:1p
 #loading.on{opacity:1;visibility:visible;transition:none}
 #loadBar{width:min(260px,60vw);height:10px;padding:2px;border:1px solid var(--bronze);background:#0b0710;clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,5px 100%,0 50%)}
 #loadBar i{display:block;height:100%;background:linear-gradient(#ffb399,#ff7f50 45%,#c8492e);transform:scaleX(var(--p,0));transform-origin:left}
+#loading .act{pointer-events:auto;justify-self:center}
+#title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:14px;padding:0 16px 13%;text-align:center;background:linear-gradient(transparent 25%,#0b0a14d9)}
+#title strong{display:none;font:700 52px/1 var(--title);color:#ffe6d6}
+#title p{font-size:22px;text-shadow:0 1px 6px #000}
+#play{pointer-events:auto;min-height:52px;min-width:190px;font-size:22px}
+#hint{position:absolute;top:17%;left:50%;transform:translateX(-50%);width:max-content;max-width:min(92%,560px);padding:10px 18px;border:1px solid var(--bronze);border-radius:4px;background:#130e1ce6;font-size:19px;text-align:center;text-wrap:balance}
 
 /* ---- dialogs ---- */
 dialog{padding:0;border:1px solid var(--bronze);border-radius:4px;color:var(--ink);background:linear-gradient(#221a2e,var(--plate) 45%);box-shadow:0 24px 60px #000;max-width:none;max-height:none;overflow:hidden}
@@ -50,9 +57,15 @@ dialog::backdrop{background:#07060dd0}
 #panel h2{font-size:28px;color:#ffe6d6}
 #closePanel{min-height:44px;margin:-6px -10px -6px 0;padding:0 10px;border:0;background:none;color:var(--dim)}
 #bossList{display:grid}
-#bossList button{min-height:46px;padding:0 4px;border:0;border-top:1px solid #6e4a2c80;background:none;font:700 19px var(--title);color:#ffe6d6;text-align:left}
+#bossList button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:0 4px;border:0;border-top:1px solid #6e4a2c80;background:none;font:700 19px var(--title);color:#ffe6d6;text-align:left}
 #bossList button:last-child{border-bottom:1px solid #6e4a2c80}
 #bossList button:active{color:var(--coral)}
+#bossList small{font:500 17px var(--text);color:#ffb98f;white-space:pre;font-variant-numeric:tabular-nums}
+#settings{display:grid;gap:10px;align-content:start}
+#noTrophy{color:var(--dim)}
+#carryRow{display:grid;gap:4px;color:var(--dim)}
+#carryRow select{appearance:none;width:100%;min-height:44px;padding:0 34px 0 12px;border:1px solid #6e4a2c;border-radius:4px;background:#0b0710 linear-gradient(45deg,transparent 50%,var(--bronze) 50%) right 14px center/9px 9px no-repeat;color:var(--ink);font:inherit;text-overflow:ellipsis}
+#settings .row{justify-content:stretch}
 fieldset{display:grid;grid-template-columns:repeat(3,1fr);margin:0;padding:0;border:1px solid #6e4a2c;border-radius:4px}
 fieldset label{position:relative;cursor:pointer}
 fieldset input{position:absolute;opacity:0}
@@ -69,7 +82,10 @@ fieldset input:checked+span{background:#ff7f5033;color:#ffe6d6}
 #result .scroll{padding:26px 22px 22px}
 #result h2{font-size:42px;color:#ffd890}
 #result.lose h2{color:var(--crimson)}
-#result p{margin:6px 0 20px;color:var(--dim);font-size:18px}
+#result p{margin-top:8px;color:var(--dim);font-size:18px;text-wrap:balance}
+#result #resNote{color:#ffd890}
+#result .row{margin-top:20px;flex-wrap:wrap}
+#result #next{flex-basis:100%}
 .row{display:flex;gap:12px;justify-content:center}
 .row .act{flex:1}
 
@@ -107,6 +123,10 @@ body:has(dialog[open]) #pad{visibility:hidden}
   #view{border-block:1px solid var(--bronze-dark)}
   #bar{top:6px;right:6px}
   .hudBtn{height:36px;padding:0 10px;font-size:16px}
+  #title{padding-bottom:12px;gap:8px}
+  #title p{font-size:16px}
+  #play{min-height:42px;font-size:18px}
+  #hint{top:auto;bottom:6px;width:94%;max-width:none;padding:6px 10px;font-size:16px}
   #rotate{display:flex;align-items:center;justify-content:center;gap:8px;margin:16px;color:var(--dim)}
   #pad{--u:clamp(64px,19.5vw,92px);flex:1;padding:0 22px 24px;max-height:380px;margin:auto 0}
 }
@@ -116,10 +136,16 @@ body:has(dialog[open]) #pad{visibility:hidden}
   #stage{width:min(100vw,200dvh);max-width:none}
   #pad{--u:clamp(54px,19dvh,92px);position:fixed;inset:auto 0 0 0;align-items:flex-end;padding:0 max(20px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
 }
-@media (max-height:480px) and (orientation:landscape){ /* two columns, so nothing scrolls on a phone */
-  #panel{width:min(600px,calc(100vw - 32px))}
-  #panel .scroll{gap:10px;padding:14px 18px}
-  #bossList{grid-template-columns:1fr 1fr;column-gap:24px}
-  #bossList button:nth-last-child(2){border-bottom:1px solid #6e4a2c80}
+@media (max-height:480px) and (orientation:landscape){ /* list beside the settings, so nothing scrolls on a phone */
+  #panel{width:min(740px,calc(100vw - 24px))}
+  #panel .scroll{grid-template-columns:1fr 1fr;gap:4px 28px;padding:10px 20px 14px}
+  #panel header{grid-column:1/-1}
+  #bossList{align-content:start}
+  #settings{gap:6px}
+  #title strong{display:block}
+  #title{padding-bottom:20px;gap:10px}
+  #result .scroll{padding:16px 22px}
+  #result h2{font-size:34px}
+  #result .row{margin-top:14px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

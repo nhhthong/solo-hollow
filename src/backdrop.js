@@ -131,6 +131,8 @@ export class Backdrop {
       tint: [0xffa070, CORAL, 0xffc890], frequency: 650, blendMode: 'ADD',
     }).setScrollFactor(0).setDepth(D.bokeh);
 
+    this.slowFor = 0;    // ms the game has run under 40 fps
+    this.calm = false;   // fewer effects, for a slow device
     this.wind = 0;
     this.windSeed = Math.random() * 1000;
 
@@ -142,7 +144,19 @@ export class Backdrop {
     });
   }
 
+  /** A device that stays under 40 fps for 3 s loses the effects that cost the most: near fog, bokeh, most embers. */
+  watchSpeed(delta) {
+    if (this.calm) return;
+    this.slowFor = this.scene.game.loop.actualFps < 40 ? this.slowFor + delta : 0;
+    if (this.slowFor < 3000) return;
+    this.calm = true;
+    this.fogNear.setVisible(false);
+    this.bokeh.stop();
+    this.embers.setFrequency(250);
+  }
+
   update(time, delta) {
+    this.watchSpeed(delta);
     const cam = this.scene.cameras.main;
     this.fogFar.tilePositionX = cam.scrollX * 0.35 + time * 0.006;
     this.fogNear.tilePositionX = cam.scrollX * 0.9 + time * 0.015;

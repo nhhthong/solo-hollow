@@ -1,6 +1,10 @@
 # Art pipeline
 
-Every image is WebP, 4.2 MB in all. The page loads about 1 MB of it; each boss's share loads with its first fight. Knight sheets are saved at quality 85 (alpha 85); boss, FX and arena sheets at quality 75 (alpha 80). The scripts in `tools/` save with these settings and need Python with Pillow, numpy and scipy.
+Every image in the game is WebP, 4.3 MB in all. The page loads about 1 MB of it; each boss's share loads with its first fight. Knight sheets are saved at quality 85 (alpha 85); boss, FX and arena sheets at quality 75 (alpha 80). The scripts in `tools/` save with these settings and need Python with Pillow, numpy and scipy.
+
+## Lights
+
+`assets/fx.webp` packs 8 textures of [Kenney's Particle Pack](https://kenney.nl/assets/particle-pack) (CC0, 1.1), white on alpha, 256 px each. `python tools/slash_fx.py <folder with the pack's PNGs>` rebuilds it; the cell order is `FX` in `src/fx.js`.
 
 ## Rebuild a sheet
 

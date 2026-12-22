@@ -1,11 +1,13 @@
 // The knight on the stage: sprite, state machine (logic.js step), HP, guard and spear, driven once per frame.
 import {
   CONFIG, SHEETS, ANIMS, GUARD, COMBO, FLURRY_MS, flurryBox, initialState, step, applyDamage, newCombat, resolveHit,
-  guardStep, dotDamage, activeDots, activeFx, confuseInput, knightSlow,
+  guardStep, dotDamage, activeDots, activeFx, confuseInput, knightSlow, PERFECT,
 } from './logic.js';
+import { trophyOf } from './trophies.js';
 import { Swing, isSwing } from './swing.js';
 
 const DEPTH = 5;
+const SLASH_AT = 45; // ms into a swing: its light, a little before the hit window opens
 
 export class Knight {
   static preload(scene) {
@@ -33,7 +35,6 @@ export class Knight {
 
     this.shadow = scene.add.ellipse(p.x, CONFIG.groundY, 90, 14, 0x000000, 0.4).setDepth(DEPTH - 0.1);
     this.guardG = scene.add.graphics().setDepth(DEPTH + 0.2);
-    this.stabG = scene.add.graphics().setDepth(DEPTH + 0.1); // flurry streaks
     this.guardAlpha = 0;
 
     this.state = initialState();
@@ -45,8 +46,50 @@ export class Knight {
     this.combat = newCombat();   // i-frames and the "bị khống chế" lock; hp lives in this.hp
     this.swing = new Swing();
     this.god = false;            // dev: takes no damage
+    this.trophy = null;          // the boss whose trophy is carried (trophies.js)
+    this.mote = scene.add.image(x, 400, 'soft').setScale(1.4).setBlendMode('ADD').setDepth(DEPTH + 0.3).setVisible(false);
+    this.freshLife();
     this.frameSpears = [];       // what hit this frame (read after the frame, e.g. by tests)
     this.feet = null;            // body bottom − sprite y, for pinning during a grab
+  }
+
+  /** What a fight starts with anew: trophy charges, the shield's rest. */
+  freshLife() {
+    this.blockAt = -1e9;   // when the shield last went up
+    this.perfect = false;  // the shield going up now makes a perfect block
+    this.lampUsed = false;
+    this.airJumps = 0;
+    this.jumpHeld = false;
+    this.wasAir = false;
+    this.swingPower = 1;   // of the running swing (Ronin's Patience)
+  }
+
+  cue(type, data) { this.scene.events.emit('cue', type, data); }
+
+  /** Damage factor of the next stab that lands: a riposte, or Ronin's Patience. */
+  get power() { return this.scene.gt < this.combat.riposteUntil ? PERFECT.power : this.swingPower; }
+
+  /** That stab landed. */
+  spendPower() {
+    if (this.scene.gt < this.combat.riposteUntil) {
+      this.combat.riposteUntil = 0;
+      const { riposteHeal } = trophyOf(this.trophy);
+      if (riposteHeal) this.heal(riposteHeal);
+    }
+    this.swingPower = 1;
+  }
+
+  /** HP ran out: Last Lamp saves the knight once a fight, else they die. */
+  outOfHp() {
+    const { lampHp } = trophyOf(this.trophy);
+    if (lampHp && !this.lampUsed) {
+      this.lampUsed = true;
+      this.hp = lampHp;
+      this.clearEffects();
+      this.combat.iUntil = this.scene.gt + 1500;
+      this.hud.update(this.hp);
+      this.cue('lamp');
+    } else this.scene.events.emit('playerDead');
   }
 
   get body() { return this.sprite.body; }
@@ -73,7 +116,8 @@ export class Knight {
   /** Same as hit(), but returns resolveHit's { applied, blocked, dmg, pc }. */
   hitResult(hit) {
     const p = this.sprite, now = this.scene.gt;
-    const pc = { ...this.combat, hp: this.hp, x: p.x, facing: this.state.facing, mode: this.state.mode, god: this.god };
+    const pc = { ...this.combat, hp: this.hp, x: p.x, facing: this.state.facing, mode: this.state.mode, god: this.god,
+      perfect: this.perfect, guardCost: trophyOf(this.trophy).guardCost };
     const r = resolveHit(pc, hit, now);
     if (!r.applied) return r;
     const { hp, ...combat } = r.pc;
@@ -90,9 +134,13 @@ export class Knight {
       p.setTintFill(0xff4040);
       this.scene.time.delayedCall(140, () => p.clearTint());
       this.scene.cameras.main.shake(220, 0.008);
-      this.scene.events.emit('guardBreak');
-    }
-    if (this.hp <= 0) this.scene.events.emit('playerDead');
+      this.cue('guardBreak');
+    } else if (r.perfect) {
+      this.blockAt = -1e9; // a perfect block can follow another at once
+      this.cue('perfect');
+    } else if (r.blocked) this.cue('blocked');
+    else if (r.dmg > 0) this.cue('hurt', { dmg: r.dmg });
+    if (this.hp <= 0) this.outOfHp();
     return r;
   }
 
@@ -127,6 +175,7 @@ export class Knight {
     this.hp = CONFIG.maxHp;
     this.hud.reset(this.hp);
     this.combat = newCombat();
+    this.freshLife();
     this.guardAlpha = 0;
     this.state = initialState();
     this.swing.reset();
@@ -154,8 +203,12 @@ export class Knight {
     if (prev.mode === 'flurry' && gt - this.swing.start >= FLURRY_MS) this.animDone = true; // its anim loops: timed
     const swinging = isSwing(prev.mode);
     const { attack, flurry } = this.swing.press(input.attack, { swinging, done: this.animDone }, gt);
+    const jumpPressed = input.jump && !this.jumpHeld, onGround = p.body.blocked.down;
+    this.jumpHeld = input.jump;
+    if (onGround) this.airJumps = trophyOf(this.trophy).airJumps ?? 0;
     const next = step(prev, confuseInput({ ...input, attack }, fx.includes('confuse')), {
-      onGround: p.body.blocked.down,
+      onGround,
+      airJump: jumpPressed && !onGround && this.airJumps > 0,
       vy: p.body.velocity.y,
       animDone: this.animDone,
       flurry,
@@ -169,13 +222,22 @@ export class Knight {
     if (hurt && hurt.vy !== null) this.combat.hurt = { ...hurt, vy: null }; // launch once, then gravity
     p.setVelocityX(next.vx);
     if (next.vy !== null) p.setVelocityY(next.vy);
+    if (next.mode === 'jump' && next.vy !== null) { if (!onGround) this.airJumps--; this.cue('jump'); }
+    if (onGround && this.wasAir) this.cue('land');
+    this.wasAir = !onGround;
     p.setFlipX(next.facing < 0);
 
     const started = next.mode !== prev.mode || (swinging && this.animDone && isSwing(next.mode)); // a new mode, or a chained swing
     if (started) {
       this.animDone = false;
       p.play(next.mode);
-      if (isSwing(next.mode)) this.swing.begin(next.mode, gt);
+      if (next.mode === 'blockIn') { this.perfect = gt - this.blockAt >= PERFECT.restMs; this.blockAt = gt; }
+      if (isSwing(next.mode)) {
+        const { patientMs, power } = trophyOf(this.trophy);
+        this.swingPower = patientMs && gt - this.swing.endAt >= patientMs ? power : 1;
+        this.swing.begin(next.mode, gt);
+        this.cue('swing', { mode: next.mode });
+      }
     }
     this.state = next;
     p.setAlpha(gt < c.iUntil && next.mode !== 'dead' ? (Math.floor(gt / 80) % 2 ? 0.35 : 1) : 1);
@@ -188,26 +250,36 @@ export class Knight {
     if (bleed > 0) {
       this.hp = Math.max(0, this.hp - bleed);
       this.hud.update(this.hp);
-      if (this.hp <= 0) this.scene.events.emit('playerDead');
+      if (this.hp <= 0) this.outOfHp();
     }
     this.shadow.setPosition(p.x, p.body.bottom).setAlpha(p.body.blocked.down ? 0.4 : 0);
     this.drawGuard(ms);
-    this.drawStabs();
+    this.cueStabs();
+    this.drawMote();
     this.frameSpears = this.spears();
     this.swing.endFrame(this.state.mode, gt);
   }
 
-  /** Flurry streaks: a white line along each stab's fan angle, fading out after it. */
-  drawStabs() {
-    const g = this.stabG; g.clear();
-    if (this.state.mode !== 'flurry') return;
-    const p = this.sprite, ms = this.scene.gt - this.swing.start, fl = COMBO.flurry;
-    for (let i = 0; i < fl.stabs; i++) {
-      const t0 = fl.startMs + i * fl.stabMs, k = 1 - (ms - t0) / (fl.stabMs * 1.6);
-      if (ms < t0 || k <= 0) continue;
-      const { x0, y0, x1, y1 } = flurryBox(p.x, p.body.bottom, this.state.facing, i).line;
-      g.lineStyle(9, 0xfff4d8, 0.25 * k).lineBetween(x0, y0, x1, y1);
-      g.lineStyle(3, 0xffffff, 0.9 * k).lineBetween(x0, y0, x1, y1);
+  /** The carried trophy: a light drifting behind the knight's shoulder, bright while the next stab is a strong one. */
+  drawMote() {
+    const p = this.sprite, m = this.mote, gt = this.scene.gt, { color } = trophyOf(this.trophy);
+    const riposte = gt < this.combat.riposteUntil;
+    m.setVisible(!!color || riposte);
+    if (!m.visible) return;
+    const x = p.x - this.state.facing * 52, y = p.body.top + 26 + Math.sin(gt / 380) * 9;
+    m.setPosition(m.x + (x - m.x) * 0.14, m.y + (y - m.y) * 0.14);
+    const { patientMs } = trophyOf(this.trophy), ready = riposte || (patientMs && gt - this.swing.endAt >= patientMs);
+    m.setTint(riposte ? 0xfff0c8 : color).setAlpha(ready ? 1 : 0.7).setScale(ready ? 2.4 + 0.4 * Math.sin(gt / 60) : 1.4);
+  }
+
+  /** Cue each stab as its light should show: the slash just before its hit window, the flurry stab by stab. */
+  cueStabs() {
+    const { mode, facing } = this.state, { start, prevMs, combo } = this.swing, ms = this.scene.gt - start;
+    const passed = at => prevMs < at && ms >= at;
+    if (mode === 'attack' && passed(SLASH_AT)) this.cue('slash', { facing, second: combo === 2 });
+    if (mode !== 'flurry') return;
+    for (let i = 0; i < COMBO.flurry.stabs; i++) {
+      if (passed(COMBO.flurry.startMs + i * COMBO.flurry.stabMs)) this.cue('stab', { facing, line: flurryBox(0, 0, facing, i).line });
     }
   }
 
@@ -255,6 +327,7 @@ export class Knight {
       guard: c.guard, guardBroken: c.guardBroken, stunned: gt < c.stunUntil,
       iframes: gt < c.iUntil, dots: activeDots(c, gt), fx: activeFx(c, gt), hurt: this.state.mode === 'hurt', alpha: p.alpha,
       swingId: this.swing.id, combo: this.swing.combo, spear: this.spear(), spears: this.spears().length, god: this.god,
+      riposte: gt < c.riposteUntil, trophy: this.trophy,
     };
   }
 }

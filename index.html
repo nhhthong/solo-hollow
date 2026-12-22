@@ -1,15 +1,19 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ant Knight</title>
-<meta name="description" content="Hiệp sĩ kiến đấu boss 2D: đâm giáo, đỡ khiên, đọc đòn. Chơi ngay trên trình duyệt, máy tính và điện thoại.">
+<meta name="description" content="A 2D boss-fighting game in your browser. Small knight, giant bugs: block on the beat, strike back, and carry what you beat.">
 <meta name="theme-color" content="#0b0a14">
 <meta property="og:title" content="Ant Knight">
-<meta property="og:description" content="Hiệp sĩ kiến đấu boss 2D, chơi ngay trên trình duyệt.">
+<meta property="og:description" content="Small knight. Giant bugs. Carry what you beat. Play in your browser.">
 <meta property="og:image" content="https://nhhthong.github.io/solo-hollow/docs/images/fight.jpg">
-<meta name="claude:search" content="A small 2D side-view platformer built with Phaser 3. The player moves an ant knight with a leaf shield and a needle spear, attacks and holds a shield block. Gothic ruins at dusk with multi-layer parallax (misty cathedral background, ruined arches midground, stone bridge floor, fixed foreground frame with banners and lanterns), depth-of-field blur, drifting fog, wind-blown embers and bokeh, a coral health bar with ancient rune engravings, keyboard controls and a mobile virtual gamepad (analog stick plus action buttons).">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="src/style.css">
 </head>
@@ -19,50 +23,63 @@
   <div id="view">
     <div id="game"></div>
     <div id="ui">
-      <div id="bar">
-        <button id="fsBtn" class="hudBtn" aria-label="Toàn màn hình" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-        <button id="bossBtn" class="hudBtn" aria-haspopup="dialog">Boss</button>
+      <div id="title" hidden>
+        <strong>Ant Knight</strong>
+        <p data-t="tagline"></p>
+        <button id="play" class="act main"></button>
       </div>
-      <div id="loading" role="status"><p>Đang tải</p><div id="loadBar"><i></i></div></div>
+      <p id="hint" role="status" hidden></p>
+      <div id="bar">
+        <button id="fsBtn" class="hudBtn" data-label="fullscreen" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+        <button id="bossBtn" class="hudBtn" aria-haspopup="dialog" data-t="bosses"></button>
+      </div>
+      <div id="loading" role="status"><p data-t="loading"></p><div id="loadBar"><i></i></div></div>
     </div>
   </div>
-  <p id="rotate"><svg viewBox="0 0 24 24"><path d="M8 3h8v18H8zM3 9v6M21 9v6"/></svg>Xoay ngang để chơi toàn màn hình</p>
+  <p id="rotate"><svg viewBox="0 0 24 24"><path d="M8 3h8v18H8zM3 9v6M21 9v6"/></svg><span data-t="rotate"></span></p>
   <div id="pad">
-    <div id="stick" aria-label="Cần điều khiển">
+    <div id="stick" data-label="stick">
       <svg viewBox="0 0 100 100"><path class="u" d="M42 15l8-8 8 8"/><path class="l" d="M15 42l-8 8 8 8"/><path class="r" d="M85 42l8 8-8 8"/></svg>
       <div id="knob"></div>
     </div>
     <div id="btns">
-      <button id="bK" aria-label="Khiên"><svg viewBox="0 0 24 24"><path d="M12 2.5C7 5 4.5 8.5 4.5 12.5c0 4 3 7.2 7.5 9 4.5-1.8 7.5-5 7.5-9C19.5 8.5 17 5 12 2.5zM12 6v12M12 11 8.5 8.8M12 11l3.5-2.2M12 15.5l-3.5-2.2M12 15.5l3.5-2.2"/></svg></button>
-      <button id="bU" aria-label="Nhảy"><svg viewBox="0 0 24 24"><path d="M5 12.5 12 5.5l7 7M5 18.5l7-7 7 7"/></svg></button>
-      <button id="bJ" aria-label="Đâm"><svg viewBox="0 0 24 24"><path d="M3.5 20.5 14 10M12 7.5l4.5 4.5L21 3zM6 15l3 3"/></svg></button>
+      <button id="bK" data-label="shield"><svg viewBox="0 0 24 24"><path d="M12 2.5C7 5 4.5 8.5 4.5 12.5c0 4 3 7.2 7.5 9 4.5-1.8 7.5-5 7.5-9C19.5 8.5 17 5 12 2.5zM12 6v12M12 11 8.5 8.8M12 11l3.5-2.2M12 15.5l-3.5-2.2M12 15.5l3.5-2.2"/></svg></button>
+      <button id="bU" data-label="jump"><svg viewBox="0 0 24 24"><path d="M5 12.5 12 5.5l7 7M5 18.5l7-7 7 7"/></svg></button>
+      <button id="bJ" data-label="spear"><svg viewBox="0 0 24 24"><path d="M3.5 20.5 14 10M12 7.5l4.5 4.5L21 3zM6 15l3 3"/></svg></button>
     </div>
   </div>
 </div>
-<p id="keys"><span><kbd>←</kbd><kbd>→</kbd> di chuyển</span><span><kbd>↑</kbd> hoặc <kbd>Space</kbd> nhảy</span><span><kbd>J</kbd> đâm</span><span>giữ <kbd>K</kbd> đỡ khiên</span></p>
+<p id="keys"><span><kbd>←</kbd><kbd>→</kbd> <i data-t="kMove"></i></span><span><kbd>↑</kbd> <i data-t="or"></i> <kbd>Space</kbd> <i data-t="kJump"></i></span><span><kbd>J</kbd> <i data-t="kStab"></i></span><span><kbd>K</kbd> <i data-t="kBlock"></i></span></p>
 
 <dialog id="panel" aria-labelledby="panelTitle">
   <form class="scroll" id="options" method="dialog">
-    <header><h2 id="panelTitle">Chọn boss</h2><button type="button" id="closePanel">Đóng</button></header>
+    <header><h2 id="panelTitle" data-t="choose"></h2><button type="button" id="closePanel" data-t="close"></button></header>
     <div id="bossList"></div>
-    <fieldset aria-label="Độ khó">
-      <label><input type="radio" name="diff" value="normal"><span>Thường</span></label>
-      <label><input type="radio" name="diff" value="hard" checked><span>Khó</span></label>
-      <label><input type="radio" name="diff" value="radiant"><span>Rực rỡ</span></label>
-    </fieldset>
-    <label class="switch">Giảm nhấp nháy<input type="checkbox" id="reduceFlashes" role="switch"></label>
-    <button type="button" id="leaveFight" class="act" hidden>Rời trận</button>
+    <div id="settings">
+      <fieldset data-label="difficulty">
+        <label><input type="radio" name="diff" value="normal"><span data-t="normal"></span></label>
+        <label><input type="radio" name="diff" value="hard"><span data-t="hard"></span></label>
+        <label><input type="radio" name="diff" value="radiant"><span data-t="radiant"></span></label>
+      </fieldset>
+      <p id="noTrophy" data-t="noTrophy"></p>
+      <label id="carryRow"><span data-t="carry"></span><select id="carry"></select></label>
+      <label class="switch"><span data-t="sound"></span><input type="checkbox" id="soundOn" role="switch"></label>
+      <label class="switch"><span data-t="calmFlashes"></span><input type="checkbox" id="reduceFlashes" role="switch"></label>
+      <div class="row"><button type="button" id="lang" class="act" data-t="otherLang"></button><button type="button" id="leaveFight" class="act" data-t="leaveFight" hidden></button></div>
+    </div>
   </form>
 </dialog>
 
 <dialog id="result" aria-labelledby="resTitle">
   <div class="scroll">
-    <h2 id="resTitle"></h2><p id="resSub"></p>
-    <div class="row"><button id="retry" class="act main">Đấu lại</button><button id="leave" class="act">Thoát</button></div>
+    <h2 id="resTitle"></h2><p id="resSub"></p><p id="resStats"></p><p id="resNote"></p>
+    <div class="row"><button id="next" class="act main"></button><button id="retry" class="act"></button><button id="leave" class="act" data-t="leave"></button></div>
   </div>
 </dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
+<script>window.Phaser || document.write('<script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"><\/script>')</script>
+<script>window.Phaser || (document.getElementById('loading').outerHTML = '<div id="loading" class="on"><p>The game engine did not load. Check your connection.</p><button class="act" onclick="location.reload()">Reload</button></div>')</script>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

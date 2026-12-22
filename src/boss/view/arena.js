@@ -3,6 +3,7 @@
 import { createFight, tick, snapshot, damageBoss } from '../fight.js';
 import { byId } from '../defs/index.js';
 import { Backdrop } from '../../backdrop.js';
+import { bossName } from '../../lang.js';
 import { BossArt } from './bossArt.js';
 import { BossHud } from './bossHud.js';
 import { KnightFx } from './knightFx.js';
@@ -36,6 +37,8 @@ export class BossArena {
     this.art = new BossArt(scene, DEPTH);
     this.overlay = null;
     scene.events.on('playerDead', () => this.finish('lose'));
+    scene.events.on('cue', type => { if (type === 'hurt') this.stats.hits++; if (type === 'perfect') this.stats.perfects++; });
+    this.stats = { hits: 0, perfects: 0 }; // of this fight, for the result screen
     if (dev) bindDevKeys(this);
   }
 
@@ -66,9 +69,10 @@ export class BossArena {
     this.id = id; this.difficulty = difficulty;
     this.fight = createFight(def, { seed, difficulty });
     this.result = null;
+    this.stats = { hits: 0, perfects: 0 };
     this.setOverlay(OVERLAYS[def.look?.body]);
     this.art.select(id);
-    this.hud.show(def.name);
+    this.hud.show(bossName(def));
     this.knight.reset(500);
     this.scene.followKnight();
     this.scene.events.emit('bossStart', { id, difficulty });
@@ -98,8 +102,10 @@ export class BossArena {
   finish(kind) {
     if (!this.fight || this.result) return;
     this.result = kind;
+    const { def, boss, t: ms } = this.fight;
+    const result = { kind, id: this.id, difficulty: this.difficulty, name: bossName(def), ms, ...this.stats, pct: Math.ceil((100 * boss.hp) / boss.maxHp) };
     this.scene.time.delayedCall(kind === 'win' ? 1500 : 1200, () => {
-      if (this.result === kind) this.scene.events.emit('bossResult', { kind, name: this.fight?.def.name });
+      if (this.result === kind) this.scene.events.emit('bossResult', result);
     });
   }
 
@@ -108,7 +114,7 @@ export class BossArena {
     const f = this.fight, k = this.knight;
     if (!f) return;
     if (this.result !== 'lose') {
-      const events = tick(f, dt, { player: k.simView(), spears: k.spears(), swingId: k.swingId, hitPlayer: hit => k.hitResult(hit) });
+      const events = tick(f, dt, { player: k.simView(), spears: k.spears(), swingId: k.swingId, power: k.power, hitPlayer: hit => k.hitResult(hit) });
       for (const e of events) this.onEvent(e);
       if (f.boss.state === 'dead') this.finish('win');
       if (f.hold) k.pinTo(f.hold.x, f.hold.y);
@@ -119,8 +125,10 @@ export class BossArena {
   onEvent(e) {
     const gt = this.scene.gt, shake = SHAKES[e.type];
     if (shake) this.scene.cameras.main.shake(...shake);
+    if (e.type === 'powerHit') this.knight.spendPower();
+    this.scene.events.emit('cue', 'boss', e);
     if (e.type === 'bossHit') {
-      this.flashUntil = gt + 70;
+      this.flashUntil = gt + 30; // plus the freeze of the hit (juice.js)
       this.hud.hit((100 * (e.dmg ?? 10)) / this.fight.boss.maxHp);
     }
     if (e.type === 'lock') this.lockUntil = gt + 200;

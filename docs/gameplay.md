@@ -6,12 +6,26 @@ The knight's numbers live in `src/logic.js` (`CONFIG`, `COMBO`, `GUARD`, `COMBAT
 
 A `J` pressed during a swing fires as soon as it ends. The third swing chained within 0.45 s is a flurry of 5 fanned stabs, 10 damage each (`COMBO`).
 
+Each swing, each stab of the flurry and each hit is lit by `src/juice.js` with sprites from `src/fx.js`, and a hit freezes the game for 45 ms (130 ms for a strong one). The light takes the colour of the carried trophy.
+
 ## Block
 
 - Holding the shield stops 70% of a blockable hit (`CONFIG.blockDamageFactor` is 0.3).
 - Each blocked hit drains the guard (`GUARD`): 20 plus twice the damage, out of 100. It refills at 40 per second after 0.9 s.
 - A thin bar over the knight's head shows the guard, white while it holds.
 - At 0 the guard breaks and the bar turns red. The knight is knocked away 260 px, dazed for 0.6 s, safe from that same attack, and cannot block until the bar is full again (60 per second).
+
+### Perfect block
+
+A hit that lands while the shield is still going up (4 frames, about 0.2 s) does nothing and gives back 30 guard. For 2 s the next stab does triple damage: a riposte (`PERFECT`). The shield must have rested 0.7 s since it last went up, so tapping `K` does not work; after a perfect block it is ready at once. Unblockable hits, grabs and hits from behind can't be blocked this way.
+
+## Trophies
+
+`src/trophies.js` holds the numbers. A boss leaves its trophy the first time it falls, on any difficulty, and the knight carries it at once.
+
+## Rank
+
+By hits taken in the fight: see `rankOf` in `src/progress.js`. The save is one JSON value, `ak.save`, in `localStorage`.
 
 ## Health bar
 
@@ -22,6 +36,8 @@ Drawn by `src/hud.js`, moved by `src/hpbar.js`. On a hit the bar shakes, the los
 ## Boss fights
 
 The arena is the whole room (x 0–1800) and the camera keeps following the knight. When the boss is out of view, an arrow at that screen edge shows where it is, in its windup colour while it winds up. The bar at the bottom shows its health, with marks at 75, 50 and 25%.
+
+The straw dummy's first fight is the tutorial (`src/tutorial.js`): neither side can die until every move was used.
 
 A boss's art loads when its first fight starts, so the page itself opens fast.
 
