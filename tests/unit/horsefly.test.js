@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import horsefly from '../../src/boss/defs/horsefly.js';
 import { validateDef, telegraphs, MIN_WINDUP, applyMutation } from '../../src/boss/bossLogic.js';
 import { createFight, tick, spawn, ARENA } from '../../src/boss/fight.js';
-import { STEPS, healBoss } from '../../src/boss/steps.js';
+import { healBoss } from '../../src/boss/sim.js';
+import { STEPS } from '../../src/boss/mechanics/index.js';
 import { simulate, runSkill, countEv, knightRect } from './bossSim.js';
 
 const all = { ...horsefly.skills, ...horsefly.extraSkills };

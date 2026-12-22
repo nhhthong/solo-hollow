@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import { BOSS_ART, artPath, pickAnim, animConfigs, fxConfigs, entArt, eventFx } from '../../src/boss/art.js';
+import { BOSS_ART, artPath, pickAnim, animConfigs, fxConfigs, entArt, eventFx } from '../../src/boss/art/index.js';
 import { byId } from '../../src/boss/defs/index.js';
 
 const manifest = id => JSON.parse(readFileSync(artPath(id, 'manifest.json'), 'utf8'));

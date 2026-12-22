@@ -1,8 +1,8 @@
 // Boss 05 — Huỳnh Mẫu Đèn Tàn (documents/bosses/05-firefly-matriarch.md). Greybox placeholder art.
-import { code } from '../firefly.js';
-import { ARENA } from '../fight.js';
+import { code } from '../mechanics/firefly.js';
+import { ARENA } from '../sim.js';
+import { weights as W } from './weights.js';
 
-const W = (p1, p2 = p1, p3 = p2, p4 = p3) => ({ P1: p1, P2: p2, P3: p3, P4: p4 });
 const MID = (ARENA.minX + ARENA.maxX) / 2, HOVER = 300, HIGH = ARENA.ceilY + 110; // HIGH: body bottom near the ceiling
 const swarm = (n, extra = {}) => [
   { t: 'face' }, code('syncSwarm'),
@@ -21,7 +21,7 @@ export default {
   walk: { speed: 220, stopAt: 400, rise: 450 },
   stagger: { hits: 9, windowMs: 6000, ms: 1500 }, // the lamp goes out and she drops (arena dark)
   opener: 'coldBeams', afterStagger: 'lanternDash',
-  look: { color: 0x3a2a1a, accent: 0xff9070, lamp: 0xd8ff60, red: 0xff3a2a, firefly: true },
+  look: { color: 0x3a2a1a, accent: 0xff9070, lamp: 0xd8ff60, red: 0xff3a2a, body: 'firefly' },
   skills: {
     // S1 ▬: from the middle of the arena, 5 cold beams fanned over the lower half (≥ 180 px gaps on the floor).
     coldBeams: {

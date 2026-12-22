@@ -7,6 +7,7 @@ export const TRANSFORM_MS = 1200;
 export const STAGGER_CAP = 0.08; // max share of maxHp lost during one stagger
 /** Telegraph colours (README §1.5). */
 export const TELE_COLORS = Object.freeze({ normal: 0xffd84a, unblockable: 0xff3b3b, zone: 0xff9a2e, grab: 0xb36bff, counter: 0xf4f4ff });
+export const teleColor = kind => TELE_COLORS[kind] ?? TELE_COLORS.normal;
 export const IDLE = Object.freeze({ 1: [500, 800], 2: [400, 650], 3: [300, 550], 4: [200, 450] });
 
 /** speed: projectile/move speed and windup/recovery divisor; dmg: damage factor (radiant uses a flat value, D-4). */

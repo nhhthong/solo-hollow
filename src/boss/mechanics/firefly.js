@@ -1,7 +1,8 @@
 // Boss 05 firefly mechanics (documents/bosses/05-firefly-matriarch.md): flash codes, light, motes, lures,
-// larvae, blackout, toxic blood, waning lamp and the last flare. Pure: registers into STEPS / PASSIVES.
-import { spawn, kill, emit, spd, dmgOf, hitPlayer, damageBoss, minionCount } from './fight.js';
-import { STEPS, PASSIVES, aimAt } from './steps.js';
+// larvae, blackout, toxic blood, waning lamp and the last flare. Pure.
+import { spawn, kill, emit, spd, dmgOf, hitPlayer, damageBoss, minionCount, moveTowards, playerMidY, startTele } from '../sim.js';
+import { aimAt, turnBackInside } from './spawning.js';
+import { register } from './registry.js';
 
 /** Flash codes (ms on/off, starting lit) or 'rise' (fades in over 800 ms). Each skill has its own. */
 export const CODES = Object.freeze({
@@ -32,11 +33,13 @@ export function flashStarts(c) {
 /** A telegraph step that plays a code (raw: the pattern is not scaled by difficulty). */
 export const code = id => ({ t: 'telegraph', kind: 'normal', ms: codeMs(CODES[id]), code: CODES[id], raw: true });
 
+const steps = {}, behaviours = {}, passives = {}; // registered at the end, grouped here by skill
+
 const LAMP = [1, 0.82, 0.64, 0.45]; // lamp dims by phase (diegetic HP, §2)
 const AMBIENT = 0.6, DARK = 0.15;
 
 /* Light, every frame: ambient (1 = fully lit) and the lamp (0..1, red when toxic, eyes only when out). */
-PASSIVES.lantern = {
+passives.lantern = {
   tick(f) {
     const b = f.boss, P = f.phase;
     let lamp = LAMP[P - 1];
@@ -54,7 +57,7 @@ PASSIVES.lantern = {
 };
 
 /** S1: n beams fanned evenly across the lower half circle from the lamp; warn ms orange preview, then activeMs. */
-STEPS.beams = {
+steps.beams = {
   start(f, s) {
     const b = f.boss, a = f.arena, x0 = b.x, y0 = b.y - b.h / 2;
     for (let i = 0; i < s.n; i++) {
@@ -72,7 +75,7 @@ STEPS.beams = {
 
 /** S2: motes drift (or sit in rows for the relay wave) and flash together every cycle ms; preview ms brighter first.
  *  wave: the flash runs from one wall to the other at wave px/s. 1 hit breaks one. */
-STEPS.motes = {
+steps.motes = {
   start(f, s) {
     const a = f.arena, rows = s.rows ?? 0, from = f.rng() < 0.5 ? a.minX : a.maxX;
     for (let i = 0; i < s.n; i++) {
@@ -89,19 +92,20 @@ STEPS.motes = {
     }
     emit(f, 'motes', { n: s.n, wave: !!s.wave, from });
   },
+};
+behaviours.motes = {
   ent(f, e) {
-    const d = e.data, a = f.arena, t = e.age - d.delay, k = t > 0 ? t % d.cycle : -1;
+    const d = e.data, t = e.age - d.delay, k = t > 0 ? t % d.cycle : -1;
     const flashing = t >= d.cycle && k < d.flash, preview = k >= d.cycle - d.preview;
     e.harmless = !flashing;
     e.glow = flashing ? 70 : preview ? 20 + 40 * ((k - (d.cycle - d.preview)) / d.preview) : 20;
-    if (e.x < a.minX + 50 || e.x > a.maxX - 50) e.vx = -Math.sign(e.x - (a.minX + a.maxX) / 2) * Math.abs(e.vx);
-    if (e.y < a.ceilY + 120 || e.y > a.groundY - 50) e.vy = -Math.sign(e.y - (a.ceilY + a.groundY) / 2) * Math.abs(e.vy);
+    turnBackInside(f, e, { side: 50, top: 120, bottom: 50 });
   },
 };
 
 /** S4: coral lure orbs (the knight's HP colour) drift in; within armR they arm, explode after armMs (unblockable).
  *  One spear hit breaks one safely and heals the knight. */
-STEPS.lures = {
+steps.lures = {
   start(f, s) {
     const b = f.boss;
     for (let i = 0; i < s.n; i++) {
@@ -111,27 +115,29 @@ STEPS.lures = {
     }
     emit(f, 'lures', { n: s.n });
   },
+};
+behaviours.lures = {
   ent(f, e) {
-    const d = e.data, p = f.player, py = (p.top + p.bottom) / 2;
+    const d = e.data;
     if (d.armAt !== undefined) {
-      if (f.t - d.armAt >= d.armMs) { kill(f, e); STEPS.lureBlast.expire(f, e); }
+      if (f.t - d.armAt >= d.armMs) { kill(f, e); behaviours.lureBlast.expire(f, e); }
       return;
     }
-    if (Math.hypot(p.x - e.x, py - e.y) <= d.armR) { d.armAt = f.t; e.vx = 0; e.vy = 0; emit(f, 'lureArm'); return; }
+    if (Math.hypot(f.player.x - e.x, playerMidY(f) - e.y) <= d.armR) { d.armAt = f.t; e.vx = 0; e.vy = 0; emit(f, 'lureArm'); return; }
     aimAt(f, e, 0, d.speed);
   },
 };
-STEPS.lureBlast = {
+behaviours.lureBlast = {
   expire(f, e) {
     const bl = e.data.blast;
     spawn(f, { kind: 'blast', x: e.x, y: e.y, w: bl.r * 2, h: bl.r * 2, dmg: bl.dmg, unblockable: true, life: 150, glow: bl.r });
     emit(f, 'lureBlast', { x: e.x });
   },
 };
-STEPS.lureBreak = { brk(f) { emit(f, 'healPlayer', { amt: 3 }); } };
+behaviours.lureBreak = { brk(f) { emit(f, 'healPlayer', { amt: 3 }); } };
 
 /** S5: glowworms crawl to the knight and latch on: dps + slow until 2 jumps or 2 swings, then drop off stunned 1 s. */
-STEPS.glowworms = {
+steps.glowworms = {
   start(f, s) {
     const b = f.boss;
     for (let i = 0; i < s.n && minionCount(f, 'larva') < s.cap; i++) {
@@ -141,7 +147,7 @@ STEPS.glowworms = {
     emit(f, 'larvae');
   },
 };
-STEPS.larva = {
+behaviours.larva = {
   ent(f, e, dt) {
     const d = e.data, p = f.player, a = f.arena;
     if (d.latched) {
@@ -164,7 +170,7 @@ STEPS.larva = {
     e.vx = Math.sign(p.x - e.x) * spd(f, d.speed);
   },
 };
-STEPS.latch = {
+behaviours.latch = {
   touch(f, e) {
     const d = e.data;
     if (d.latched) return;
@@ -175,7 +181,7 @@ STEPS.latch = {
 };
 
 /* S6 (75%): every cycleMs, 3 slow blinks then darkness for darkMs; meanwhile only the listed skills are used. */
-PASSIVES.blackout = {
+passives.blackout = {
   start(f, p) { f.blackout = { darkAt: f.t + codeMs(CODES.blackout), darkMs: 5000, cycleMs: 15000, only: ['lanternDash', 'lureLights'] }; },
   tick(f) {
     const bo = f.blackout;
@@ -190,10 +196,10 @@ PASSIVES.blackout = {
   },
 };
 /** Start (or restart now) the blackout cycle. */
-STEPS.blackout = { start(f) { (f.passives ??= {}).blackout = { on: true }; PASSIVES.blackout.start(f); } };
+steps.blackout = { start(f) { (f.passives ??= {}).blackout = { on: true }; passives.blackout.start(f); } };
 
 /** S7 (25%): fly to and eat every mote and larva (each +1 s of red), then the lamp turns red. */
-STEPS.devour = {
+steps.devour = {
   start(f, s, st) {
     st.ms = 0; st.n = 0;
     for (const e of f.ents) if (e.tag === 'larva' && e.data.latched) { kill(f, e); st.n++; }
@@ -205,15 +211,15 @@ STEPS.devour = {
     const prey = f.ents.filter(e => !e.dead && (e.tag === 'mote' || e.tag === 'larva'));
     if (!prey.length || st.ms >= s.maxMs) { f.run.vars.eaten = st.n; return true; }
     const e = prey.reduce((m, x) => (Math.hypot(x.x - b.x, x.y - b.y) < Math.hypot(m.x - b.x, m.y - b.y) ? x : m));
-    const ty = Math.min(f.arena.groundY, e.y + b.h / 2), v = spd(f, s.speed) * dt / 1000, dx = e.x - b.x, dy = ty - b.y, d = Math.hypot(dx, dy);
+    const ty = Math.min(f.arena.groundY, e.y + b.h / 2), v = spd(f, s.speed) * dt / 1000, dx = e.x - b.x;
     if (Math.abs(dx) > 4) b.facing = Math.sign(dx);
-    if (d <= v + 30) { kill(f, e); st.n++; emit(f, 'devour'); } else { b.x += (dx / d) * v; b.y += (dy / d) * v; }
+    if (Math.hypot(dx, ty - b.y) <= v + 30) { kill(f, e); st.n++; emit(f, 'devour'); } else moveTowards(b, e.x, ty, v);
     return false;
   },
   end(f) { f.boss.kin = false; },
 };
 /* Toxic blood: red redMs (+1 s per prey) / yellow yellowMs in turn; a spear hit while red sprays 6 back (unblockable). */
-PASSIVES.toxic = {
+passives.toxic = {
   start(f) { f.toxic = { at: f.t, redMs: 2500 + (f.run?.vars.eaten ?? 0) * 1000, yellowMs: 3000, red: true }; emit(f, 'toxic'); },
   tick(f) {
     const tx = f.toxic;
@@ -228,7 +234,7 @@ PASSIVES.toxic = {
 };
 
 /* Đèn Tàn (25%): the boss loses 0.4% maxHP/s; at ≤ 5% she casts the last flare once. */
-PASSIVES.wane = {
+passives.wane = {
   tick(f, p, dt) {
     const b = f.boss;
     if (b.state === 'dead') return;
@@ -238,14 +244,13 @@ PASSIVES.wane = {
 };
 
 /** Last flare: the safe zone behind her shows for ms, then light fills everything in front of her back (unblockable). */
-STEPS.finalFlare = {
+steps.finalFlare = {
   start(f, s, st) {
     const b = f.boss, a = f.arena, back = b.x - b.facing * s.margin, wall = b.facing > 0 ? a.minX : a.maxX;
     st.left = s.ms;
     st.back = back;
-    b.tele = { kind: 'unblockable', ms: s.ms };
     spawn(f, { kind: 'safe', harmless: true, skillOnly: true, x: (back + wall) / 2, y: (a.ceilY + a.groundY) / 2, w: Math.abs(back - wall), h: a.groundY - a.ceilY, life: s.ms });
-    emit(f, 'telegraph', { kind: 'unblockable', ms: s.ms });
+    startTele(f, 'unblockable', s.ms);
   },
   update(f, s, st, dt) {
     st.left -= dt;
@@ -259,3 +264,4 @@ STEPS.finalFlare = {
   },
 };
 
+register({ steps, behaviours, passives });

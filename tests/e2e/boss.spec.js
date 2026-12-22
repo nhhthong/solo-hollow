@@ -9,9 +9,9 @@ const startDummy = async page => {
 };
 // Park the boss next to the knight and keep it idle, so a test can poke it.
 const park = (page, dx = 130) => page.evaluate(dx => {
-  const a = window.__boss.arena(), f = a.fight, sc = window.__ak.scene;
+  const a = window.__boss.arena(), f = a.fight, k = window.__ak.scene.knight;
   f.boss.state = 'idle'; f.idleUntil = f.t + 1e9; f.run = null; f.boss.tele = null;
-  f.boss.x = sc.player.body.center.x + dx; f.boss.facing = -1;
+  f.boss.x = k.body.center.x + dx; f.boss.facing = -1;
 }, dx);
 
 test.describe('boss fight (M0)', () => {
@@ -81,8 +81,8 @@ test.describe('boss fight (M0)', () => {
     await page.keyboard.press('g');
     await until(page, s => s.boss && s.boss.id === 'beetle' && s.boss.state === 'idle', null, 30000);
     await page.evaluate(() => {
-      window.__ak.scene.god = true; window.__modes = new Set();
-      const sc = window.__ak.scene; sc.events.on('postupdate', () => window.__modes.add(sc.state.mode));
+      window.__ak.scene.knight.god = true; window.__modes = new Set();
+      const sc = window.__ak.scene; sc.events.on('postupdate', () => window.__modes.add(sc.knight.state.mode));
     });
     await park(page);
     const hp0 = (await boss(page)).hp, id0 = (await state(page)).swingId;
@@ -96,7 +96,7 @@ test.describe('boss fight (M0)', () => {
 
   test('losing shows the defeat screen; leaving gives the camera back', async ({ page }) => {
     await startDummy(page);
-    await page.evaluate(() => window.__ak.scene.hit({ dmg: 999, sourceX: 0 }));
+    await page.evaluate(() => window.__ak.scene.knight.hit({ dmg: 999, sourceX: 0 }));
     await expect(page.locator('#result')).toBeVisible({ timeout: 30000 });
     await expect(page.locator('#resTitle')).toHaveText('Bại trận');
     await page.click('#leave');
@@ -146,11 +146,11 @@ test.describe('boss 01 beetle', () => {
     await page.keyboard.press('y');
     await page.keyboard.press('g');
     await until(page, s => s.boss && s.boss.id === 'beetle' && s.boss.state === 'idle', null, 30000);
-    const art = () => page.evaluate(() => { const sp = window.__boss.arena().sprite; return { vis: sp.visible, tex: sp.texture.key, anim: sp.anims.currentAnim?.key, w: sp.width }; });
+    const art = () => page.evaluate(() => { const sp = window.__boss.arena().art.sprite; return { vis: sp.visible, tex: sp.texture.key, anim: sp.anims.currentAnim?.key, w: sp.width }; });
     expect(await art()).toMatchObject({ vis: true, w: 460 });
     expect((await art()).anim).toMatch(/^boss\.beetle\.(idle|walk)$/);
     await page.keyboard.press('Shift+Digit1'); // horn charge: wind-up, run, horn stuck in the wall, then toppled (D-44)
-    const anim = key => page.waitForFunction(k => window.__boss.arena().sprite.anims.currentAnim?.key === k, key, { timeout: 30000, polling: 30 });
+    const anim = key => page.waitForFunction(k => window.__boss.arena().art.sprite.anims.currentAnim?.key === k, key, { timeout: 30000, polling: 30 });
     await anim('boss.beetle.charge_run');
     await anim('boss.beetle.wall_stuck');
     await anim('boss.beetle.land_exposed');
@@ -161,20 +161,20 @@ test.describe('boss 01 beetle', () => {
     await page.keyboard.press('y');
     await page.keyboard.press('g');
     await until(page, s => s.boss && s.boss.id === 'beetle' && s.boss.state === 'idle', null, 30000);
-    await page.evaluate(() => { window.__ak.scene.god = true; window.__boss.arena().setTimescale(0.5); });
+    await page.evaluate(() => { window.__ak.scene.knight.god = true; window.__boss.arena().setTimescale(0.5); });
     const fx = (pred, arg) => page.waitForFunction(pred, arg, { timeout: 30000, polling: 30 });
     await page.keyboard.press('Shift+Digit3'); // stomp
-    await fx(() => [...window.__boss.arena().oneShots].some(sp => sp.texture.key === 'boss.beetle.fx_shockwave'));
+    await fx(() => [...window.__boss.arena().art.oneShots].some(sp => sp.texture.key === 'boss.beetle.fx_shockwave'));
     await fx(() => { const a = window.__boss.arena(); return a.fight.ents.some(e => e.kind === 'wave')
-      && [...a.fxSprites.values()].filter(sp => sp.texture.key === 'boss.beetle.fx_wave' && sp.visible).length >= 1; });
+      && [...a.art.fxSprites.values()].filter(sp => sp.texture.key === 'boss.beetle.fx_wave' && sp.visible).length >= 1; });
     await until(page, s => s.boss.state === 'idle', null, 30000);
     await page.keyboard.press('Shift+Digit1'); // horn charge into the wall: bark falls
     await fx(() => { const a = window.__boss.arena(); return a.fight.ents.some(e => e.tag === 'bark' && e.armed)
-      && [...a.fxSprites.values()].some(sp => sp.texture.key === 'boss.beetle.fx_bark'); });
-    await fx(() => [...window.__boss.arena().oneShots].some(sp => sp.texture.key === 'boss.beetle.fx_bark'));
+      && [...a.art.fxSprites.values()].some(sp => sp.texture.key === 'boss.beetle.fx_bark'); });
+    await fx(() => [...window.__boss.arena().art.oneShots].some(sp => sp.texture.key === 'boss.beetle.fx_bark'));
     // the greybox no longer draws them: no sprite is left behind once the ents are gone
     await until(page, s => s.boss.state === 'idle' && !s.boss.ents.some(e => e.tag === 'bark' || e.kind === 'wave'), null, 30000);
-    expect(await page.evaluate(() => window.__boss.arena().fxSprites.size)).toBe(0);
+    expect(await page.evaluate(() => window.__boss.arena().art.fxSprites.size)).toBe(0);
   });
 
   test('every skill can be forced and runs (S1–S7)', async ({ page }) => {
@@ -257,7 +257,7 @@ test.describe('boss 02 horsefly', () => {
     await page.keyboard.press('u');
     await page.keyboard.press('g');
     await until(page, s => s.boss && s.boss.id === 'horsefly' && s.boss.state === 'idle', null, 30000);
-    await page.evaluate(() => { window.__ak.scene.god = true; });
+    await page.evaluate(() => { window.__ak.scene.knight.god = true; });
     await page.keyboard.press('Shift+Digit5'); // zigzag dash: a 'body' hitbox rides on the boss
     const drawn = await page.waitForFunction(() => {
       const a = window.__boss.arena();
@@ -273,16 +273,16 @@ test.describe('boss 02 horsefly', () => {
     await page.keyboard.press('g');
     await until(page, s => s.boss && s.boss.id === 'horsefly' && s.boss.state === 'idle', null, 30000);
     expect(await floor()).toEqual(['horsefly', 'marsh_floor', 'marsh_back']);
-    const art = () => page.evaluate(() => { const sp = window.__boss.arena().sprite; return { vis: sp.visible, anim: sp.anims.currentAnim?.key }; });
+    const art = () => page.evaluate(() => { const sp = window.__boss.arena().art.sprite; return { vis: sp.visible, anim: sp.anims.currentAnim?.key }; });
     expect(await art()).toMatchObject({ vis: true, anim: expect.stringMatching(/^boss\.horsefly\.(idle_hover|fly)$/) });
-    await page.evaluate(() => { window.__ak.scene.god = true; window.__boss.arena().setTimescale(0.5); });
+    await page.evaluate(() => { window.__ak.scene.knight.god = true; window.__boss.arena().setTimescale(0.5); });
     const fx = pred => page.waitForFunction(pred, null, { timeout: 30000, polling: 30 });
     await page.keyboard.press('Shift+Digit1'); // hammer slam: wind-up, shockwave at the hammer
-    await fx(() => window.__boss.arena().sprite.anims.currentAnim?.key === 'boss.horsefly.slam_windup');
-    await fx(() => [...window.__boss.arena().oneShots].some(sp => sp.texture.key === 'boss.horsefly.fx_shockwave'));
+    await fx(() => window.__boss.arena().art.sprite.anims.currentAnim?.key === 'boss.horsefly.slam_windup');
+    await fx(() => [...window.__boss.arena().art.oneShots].some(sp => sp.texture.key === 'boss.horsefly.fx_shockwave'));
     await until(page, s => s.boss.state === 'idle', null, 30000);
     await page.keyboard.press('Shift+Digit3'); // hammer throw: the spinning hammer is a sprite
-    await fx(() => [...window.__boss.arena().fxSprites.values()].some(sp => sp.texture.key === 'boss.horsefly.fx_hammer' && sp.visible));
+    await fx(() => [...window.__boss.arena().art.fxSprites.values()].some(sp => sp.texture.key === 'boss.horsefly.fx_hammer' && sp.visible));
     await page.evaluate(() => window.__boss.stop());
     expect(await floor()).toEqual([null, 'floor', 'back']);
   });

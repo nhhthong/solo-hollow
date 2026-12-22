@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import wasp from '../../src/boss/defs/wasp.js';
 import { validateDef, telegraphs, MIN_WINDUP, applyMutation } from '../../src/boss/bossLogic.js';
 import { createFight, tick, ARENA, startSkill } from '../../src/boss/fight.js';
-import { STEPS } from '../../src/boss/steps.js';
+import { BEHAVIOURS } from '../../src/boss/mechanics/index.js';
 import { newCombat, resolveHit, applyStatus, activeFx, confuseInput, knightSlow } from '../../src/logic.js';
 import { simulate, runSkill, countEv, knightRect } from './bossSim.js';
 
@@ -255,4 +255,4 @@ describe('knight effects (wasp)', () => {
   });
 });
 
-function STEPS_home(f, e) { STEPS.home.ent(f, e, 16); }
+function STEPS_home(f, e) { BEHAVIOURS.home.ent(f, e, 16); }

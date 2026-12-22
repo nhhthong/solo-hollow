@@ -1,5 +1,5 @@
 // Boss 04 — Ảnh Châm Nhẫn Giả (documents/bosses/04-wasp-shinobi.md). Greybox placeholder art.
-const W = (p1, p2 = p1, p3 = p2, p4 = p3) => ({ P1: p1, P2: p2, P3: p3, P4: p4 });
+import { weights as W } from './weights.js';
 
 // A thrown needle: sticks in the floor 1.5 s (harmless), homes 60°/s while the knight is marked, blocking one clears the mark.
 const needle = { kind: 'needle', at: 'boss', ox: 40, lift: 75, w: 30, h: 14, floor: 'land', onLand: 'stick', wall: 'die', dieOnHit: true,
@@ -29,7 +29,7 @@ export default {
   soldierCap: 3,
   opener: 'stingerFan', afterStagger: 'diveSting',
   // Amber and black; P4 the stripes glow (diegetic HP, §2).
-  look: { color: 0xe0b020, phaseColors: [0xe0b020, 0xd8a820, 0xd09a20, 0xffc830], accent: 0xb8a890, stripes: true },
+  look: { color: 0xe0b020, phaseColors: [0xe0b020, 0xd8a820, 0xd09a20, 0xffc830], accent: 0xb8a890, body: 'wasp' },
   skills: {
     // S1: five needles 12° apart at 900 px/s (≈125 px gaps at 600 px), aimed at the knight.
     stingerFan: {

@@ -1,5 +1,6 @@
 // Boss 03 — Vũ Kiếm Lãng Khách (documents/bosses/03-frog-ronin.md). Greybox placeholder art.
-const W = (p1, p2 = p1, p3 = p2, p4 = p3) => ({ P1: p1, P2: p2, P3: p3, P4: p4 });
+import { weights as W } from './weights.js';
+
 const G = 595; // arena floor (ARENA.groundY)
 
 const CROUCH = { w: 150, h: 120 };
@@ -16,7 +17,7 @@ export default {
   stagger: { hits: 9, windowMs: 6000, ms: 1500 },
   opener: 'stillStance', afterStagger: 'leapPlunge',
   // Moss green; P4 turns poison-dart orange (diegetic HP, §2).
-  look: { color: 0x4a6a2a, phaseColors: [0x4a6a2a, 0x4e6a2c, 0x56702e, 0xe0702a], accent: 0xc8b070, hat: true },
+  look: { color: 0x4a6a2a, phaseColors: [0x4a6a2a, 0x4e6a2c, 0x56702e, 0xe0702a], accent: 0xc8b070, body: 'ronin' },
   skills: {
     // S1: crouch, the blade glints at 400 ms, 300 ms later a 900 px dash; the slash line cuts again 250 ms later.
     iaidoFlash: {

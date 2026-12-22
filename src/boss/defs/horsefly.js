@@ -1,5 +1,6 @@
 // Boss 02 — Mòng Đồ Tể (documents/bosses/02-horsefly-butcher.md). Greybox placeholder art.
-const W = (p1, p2 = p1, p3 = p2, p4 = p3) => ({ P1: p1, P2: p2, P3: p3, P4: p4 });
+import { weights as W } from './weights.js';
+
 const G = 595; // arena floor (ARENA.groundY)
 
 // S1: an orange column follows the knight, the eyes flash (lock), then the hammer drops at 1600 px/s.
@@ -43,7 +44,7 @@ export default {
   opener: 'hammerSlam', afterStagger: 'zigzagDash',
   healCapPerPhase: 0.08,
   mud: { cycleMs: 6000, warnMs: 1000, slow: { speed: 0.65, jump: 0.8 }, diverTag: 'maggot', diveDmg: 14 },
-  look: { color: 0x6b6b6b, phaseColors: [0x6b6b6b, 0x74605a, 0x7e5048, 0x8a3c34], accent: 0x8b2a1a, eyes: 0x40e0a0 },
+  look: { color: 0x6b6b6b, phaseColors: [0x6b6b6b, 0x74605a, 0x7e5048, 0x8a3c34], accent: 0x8b2a1a, eyes: 0x40e0a0, body: 'flyer' },
   skills: {
     hammerSlam: { range: 'any', weight: W(3), cooldownMs: 2500, timeline: [...slam(700, 1000, 700), rise] },
     // S2: spin the hammer, dive to the floor and roll wall to wall (150 px high: jump it), bounce back up.

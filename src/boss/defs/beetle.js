@@ -1,5 +1,5 @@
 // Boss 01 — Độc Giác Đại Tướng (documents/bosses/01-beetle-warlord.md). Greybox placeholder art.
-const W = (p1, p2 = p1, p3 = p2, p4 = p3) => ({ P1: p1, P2: p2, P3: p3, P4: p4 });
+import { weights as W } from './weights.js';
 
 const CHARGE_POSE = { w: 220, h: 160 };
 const horn = w => ({ w, h: 160, ox: (w - 200) / 2, dmg: 20, knock: { dist: 220, ms: 300 } });

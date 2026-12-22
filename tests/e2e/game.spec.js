@@ -64,18 +64,18 @@ test.describe('Ant Knight', () => {
 
   test('frame is drawn in front of the knight, floor behind', async ({ page }) => {
     const s = await state(page);
-    const d = await page.evaluate(() => window.__ak.scene.player.depth);
+    const d = await page.evaluate(() => window.__ak.scene.knight.sprite.depth);
     expect(s.layers.frame[0].depth).toBeGreaterThan(d);
     expect(s.layers.floor[0].depth).toBeLessThan(d);
   });
 
   test('camera follows the knight and layers scroll at different speeds', async ({ page }) => {
-    await page.evaluate(() => { const p = window.__ak.scene.player; p.body.reset(1500, 400); });
+    await page.evaluate(() => { const p = window.__ak.scene.knight.sprite; p.body.reset(1500, 400); });
     await until(page, s => s.cameraX > 200);
     // On-screen offset of each layer = scrollX * factor (what Phaser draws).
     const { cam, shifts } = await page.evaluate(() => {
       const c = window.__ak.scene.cameras.main;
-      return { cam: c.scrollX, shifts: Object.fromEntries(Object.entries(window.__ak.scene.layers).map(([k, [img]]) => [k, c.scrollX * img.scrollFactorX])) };
+      return { cam: c.scrollX, shifts: Object.fromEntries(Object.entries(window.__ak.scene.backdrop.layers).map(([k, [img]]) => [k, c.scrollX * img.scrollFactorX])) };
     });
     expect(shifts.frame).toBe(0);
     expect(shifts.back).toBeLessThan(shifts.mid);
@@ -84,7 +84,7 @@ test.describe('Ant Knight', () => {
   });
 
   test('no empty gaps: scene pixels are painted at the far right of the world', async ({ page }) => {
-    await page.evaluate(() => { const p = window.__ak.scene.player; p.body.reset(1540, 400); });
+    await page.evaluate(() => { const p = window.__ak.scene.knight.sprite; p.body.reset(1540, 400); });
     await until(page, s => Math.abs(s.cameraX - (1800 - 1440)) < 1, null, 15000);
     const bg = [20, 17, 42]; // game background colour shows only where no layer covers
     for (const [x, y] of [[720, 60], [1400, 200], [40, 400], [1430, 650], [720, 700]]) {
@@ -110,9 +110,9 @@ test.describe('Ant Knight', () => {
     for (const x of [40, 140, 240]) spots.push(await pixel(page, 26 + 104 + x, 22 + 34 + 12)); // one snapshot at a time
     const coral = ([r, g, b]) => r > 200 && g > 80 && g < 170 && b < 120; // strong red, medium green, little blue
     expect(spots.filter(coral).length).toBeGreaterThanOrEqual(2);
-    const text = await page.evaluate(() => window.__ak.scene.hudText.text);
+    const text = await page.evaluate(() => window.__ak.scene.hud.text.text);
     expect(text).toBe('100 / 100');
-    await page.evaluate(() => window.__ak.scene.damage(40));
+    await page.evaluate(() => window.__ak.scene.knight.damage(40));
     s = await state(page);
     expect(s.hp).toBe(60);
     expect(s.hpFillW).toBe(204);
@@ -121,14 +121,14 @@ test.describe('Ant Knight', () => {
   });
 
   test('health bar feel: the hit shakes it, the lost part stays grey then drains, low HP turns crimson, heals preview', async ({ page }) => {
-    const hud = () => page.evaluate(() => { const sc = window.__ak.scene; return { x: sc.hud.x, ghost: sc.bar.ghost, fill: sc.bar.fill, low: sc.hudLow.alpha, heal: sc.hudHeal.visible, scale: sc.hudText.scaleX }; });
+    const hud = () => page.evaluate(() => { const { hud } = window.__ak.scene; return { x: hud.box.x, ghost: hud.bar.ghost, fill: hud.bar.fill, low: hud.low.alpha, heal: hud.heal.visible, scale: hud.text.scaleX }; });
     // read inside the 650 ms grey hold: the hit and the next two frames in one call
     const hit = await page.evaluate(async () => {
-      const sc = window.__ak.scene;
-      sc.damage(30);
-      const shakeAmp = sc.bar.shakeAmp; // the offset itself (hpbar.test.js) is a 95 rad/s sine: ~10 fps samples land near its zeros
+      const { hud, knight } = window.__ak.scene;
+      knight.damage(30);
+      const shakeAmp = hud.bar.shakeAmp; // the offset itself (hpbar.test.js) is a 95 rad/s sine: ~10 fps samples land near its zeros
       await new Promise(r => requestAnimationFrame(r));
-      return { shakeAmp, fill: sc.bar.fill, ghost: sc.bar.ghost };
+      return { shakeAmp, fill: hud.bar.fill, ghost: hud.bar.ghost };
     });
     expect(hit.shakeAmp).toBeGreaterThan(2);                            // shakes
     expect(hit.fill).toBe(70);
@@ -137,11 +137,11 @@ test.describe('Ant Knight', () => {
     const c = await pixel(page, 26 + 104 + Math.round(340 * 0.78), 22 + 34 + 15); // inside the lost part, under the HP number
     expect(Math.abs(c[0] - c[2])).toBeLessThan(40);                     // grey/white, not coral
     await until(page, s => s.hpShown === 70 && s.hud.x === 26);        // drained, shake over
-    await page.evaluate(() => window.__ak.scene.damage(50));            // 20 HP left
+    await page.evaluate(() => window.__ak.scene.knight.damage(50));            // 20 HP left
     await until(page, () => true);
     h = await hud();
     expect(h.low).toBeGreaterThan(0.5);                                 // crimson cross-fade
-    await page.evaluate(() => window.__ak.scene.heal(40));
+    await page.evaluate(() => window.__ak.scene.knight.heal(40));
     h = await hud();
     expect(h.heal).toBe(true);                                          // gold preview to 60 while the fill climbs
     expect(h.fill).toBeLessThan(60);
@@ -151,7 +151,7 @@ test.describe('Ant Knight', () => {
   test('a raised shield cuts the damage', async ({ page }) => {
     await page.keyboard.down('k');
     await until(page, s => s.mode === 'blockHold');
-    const hp = await page.evaluate(() => window.__ak.scene.damage(50));
+    const hp = await page.evaluate(() => window.__ak.scene.knight.damage(50));
     await page.keyboard.up('k');
     expect(hp).toBe(85); // 70% stopped (D-38)
   });
@@ -162,7 +162,7 @@ test.describe('Ant Knight', () => {
     await page.waitForTimeout(1500);
     const b = await state(page);
     expect(b.wind).not.toBe(a.wind);
-    const pos = () => page.evaluate(() => { const ps = []; window.__ak.scene.embers.forEachAlive(p => ps.push([p.velocityX, p.velocityY])); return ps; });
+    const pos = () => page.evaluate(() => { const ps = []; window.__ak.scene.backdrop.embers.forEachAlive(p => ps.push([p.velocityX, p.velocityY])); return ps; });
     const v = await pos();
     expect(v.every(([, vy]) => vy < 20)).toBe(true);   // embers rise
     expect(new Set(v.map(([vx]) => Math.round(vx))).size).toBeGreaterThan(3); // each its own drift
@@ -199,7 +199,7 @@ test.describe('Ant Knight', () => {
     await page.keyboard.up('ArrowLeft');
     expect(s.bodyLeft).toBeGreaterThanOrEqual(0);
     expect(s.bodyLeft - s.cameraX).toBeLessThanOrEqual(1); // touches the left screen edge
-    await page.evaluate(() => { const p = window.__ak.scene.player; p.body.reset(1700, 400); });
+    await page.evaluate(() => { const p = window.__ak.scene.knight.sprite; p.body.reset(1700, 400); });
     await page.keyboard.down('ArrowRight');
     await until(page, s => s.bodyRight >= 1799.5);
     await until(page, s => s.cameraX > 359, null, 15000); // camera settles at the world end
@@ -289,16 +289,16 @@ test.describe('Ant Knight', () => {
   test('blocking: 70% stopped, a thin guard bar drains; hits in a row break it red, knock the knight away and daze it (D-38)', async ({ page }) => {
     await page.keyboard.down('k');
     await until(page, s => s.mode === 'blockHold');
-    const hit = () => page.evaluate(() => { const sc = window.__ak.scene;
-      return sc.hitResult({ dmg: 20, sourceX: sc.player.x + 150, knock: { dist: 60, ms: 200 } }); });
+    const hit = () => page.evaluate(() => { const k = window.__ak.scene.knight;
+      return k.hitResult({ dmg: 20, sourceX: k.x + 150, knock: { dist: 60, ms: 200 } }); });
     let r = await hit();
     expect(r).toMatchObject({ blocked: true, guardBreak: false, dmg: 6 });
     let s = await state(page);
     expect(s).toMatchObject({ hp: 94, guardBroken: false });
     expect(s.guard).toBeLessThan(100);
-    await until(page, () => window.__ak.scene.guardAlpha > 0.9); // white bar over the head
+    await until(page, () => window.__ak.scene.knight.guardAlpha > 0.9); // white bar over the head
     await until(page, s => s.mode === 'blockHold'); // the small block push-back is over
-    await page.evaluate(() => { window.__ak.scene.combat.iUntil = 0; }); // next hit right away
+    await page.evaluate(() => { window.__ak.scene.knight.combat.iUntil = 0; }); // next hit right away
     r = await hit();
     expect(r).toMatchObject({ blocked: true, guardBreak: true });
     s = await state(page);
@@ -395,10 +395,10 @@ test.describe('combat (M0)', () => {
 
   test('a boss hit knocks the knight back, locks control and grants blinking i-frames', async ({ page }) => {
     const x0 = (await state(page)).x;
-    const landed = await page.evaluate(x => window.__ak.scene.hit({ dmg: 18, sourceX: x + 100, knock: { dist: 150, vy: -900, ms: 400 } }), x0);
+    const landed = await page.evaluate(x => window.__ak.scene.knight.hit({ dmg: 18, sourceX: x + 100, knock: { dist: 150, vy: -900, ms: 400 } }), x0);
     expect(landed).toBe(true);
     await until(page, s => s.hurt && s.iframes);
-    const again = await page.evaluate(x => window.__ak.scene.hit({ dmg: 18, sourceX: x + 100 }), x0);
+    const again = await page.evaluate(x => window.__ak.scene.knight.hit({ dmg: 18, sourceX: x + 100 }), x0);
     expect(again).toBe(false); // i-frames
     await until(page, (s, x) => !s.hurt && !s.iframes && s.onGround && s.x < x - 100, x0);
     const s = await state(page);
@@ -408,7 +408,7 @@ test.describe('combat (M0)', () => {
 
   test('J swings the spear: the hitbox appears in front during the swing', async ({ page }) => {
     await page.evaluate(() => { window.__spear = []; const sc = window.__ak.scene;
-      sc.events.on('postupdate', () => { const b = sc.frameSpears[0]?.box; if (b) window.__spear.push(b); }); }); // spear() after the frame has moved on
+      sc.events.on('postupdate', () => { const b = sc.knight.frameSpears[0]?.box; if (b) window.__spear.push(b); }); }); // spear() after the frame has moved on
     const s0 = await state(page);
     await page.keyboard.press('j');
     await until(page, (s, id) => s.swingId > id && s.mode !== 'attack', s0.swingId);
@@ -426,7 +426,7 @@ test.describe('combat (M0)', () => {
   });
 
   test('at 0 HP the knight falls and stops', async ({ page }) => {
-    await page.evaluate(() => window.__ak.scene.hit({ dmg: 999, sourceX: 0 }));
+    await page.evaluate(() => window.__ak.scene.knight.hit({ dmg: 999, sourceX: 0 }));
     await until(page, s => s.mode === 'dead');
     await page.keyboard.down('ArrowRight');
     await page.waitForTimeout(400);
