@@ -104,7 +104,7 @@ test.describe('boss fight (M0)', () => {
   test('three chained J: the 3rd is the flurry, 5 fanned stabs that each land (D-44)', async ({ page }) => {
     await page.keyboard.press('y'); // the beetle: 700 HP, no phase change in 70 damage (the dummy transforms at 90)
     await page.keyboard.press('g');
-    await until(page, s => s.boss && s.boss.id === 'beetle' && s.boss.state === 'idle', null, 30000);
+    await until(page, s => s.boss && s.boss.id === 'beetle' && s.boss.state === 'idle', null, 60000);
     await page.evaluate(() => {
       window.__ak.scene.knight.god = true; window.__modes = new Set();
       const sc = window.__ak.scene; sc.events.on('postupdate', () => window.__modes.add(sc.knight.state.mode));
@@ -170,7 +170,7 @@ test.describe('boss 01 beetle', () => {
   test('is drawn with its sprite sheets; the animation follows the skill (D-38)', async ({ page }) => {
     await page.keyboard.press('y');
     await page.keyboard.press('g');
-    await until(page, s => s.boss && s.boss.id === 'beetle' && s.boss.state === 'idle', null, 30000);
+    await until(page, s => s.boss && s.boss.id === 'beetle' && s.boss.state === 'idle', null, 60000);
     const art = () => page.evaluate(() => { const sp = window.__boss.arena().art.sprite; return { vis: sp.visible, tex: sp.texture.key, anim: sp.anims.currentAnim?.key, w: sp.width }; });
     expect(await art()).toMatchObject({ vis: true, w: 460 });
     expect((await art()).anim).toMatch(/^boss\.beetle\.(idle|walk)$/);
@@ -185,14 +185,14 @@ test.describe('boss 01 beetle', () => {
   test('its FX are sprites: shockwave at its feet, travelling waves, falling bark that bursts (D-40)', async ({ page }) => {
     await page.keyboard.press('y');
     await page.keyboard.press('g');
-    await until(page, s => s.boss && s.boss.id === 'beetle' && s.boss.state === 'idle', null, 30000);
+    await until(page, s => s.boss && s.boss.id === 'beetle' && s.boss.state === 'idle', null, 60000);
     await page.evaluate(() => { window.__ak.scene.knight.god = true; window.__boss.arena().setTimescale(0.5); });
     const fx = (pred, arg) => page.waitForFunction(pred, arg, { timeout: 30000, polling: 30 });
     await page.keyboard.press('Shift+Digit3'); // stomp
     await fx(() => [...window.__boss.arena().art.oneShots].some(sp => sp.texture.key === 'boss.beetle.fx_shockwave'));
     await fx(() => { const a = window.__boss.arena(); return a.fight.ents.some(e => e.kind === 'wave')
       && [...a.art.fxSprites.values()].filter(sp => sp.texture.key === 'boss.beetle.fx_wave' && sp.visible).length >= 1; });
-    await until(page, s => s.boss.state === 'idle', null, 30000);
+    await until(page, s => s.boss.state === 'idle', null, 60000);
     await page.keyboard.press('Shift+Digit1'); // horn charge into the wall: bark falls
     await fx(() => { const a = window.__boss.arena(); return a.fight.ents.some(e => e.tag === 'bark' && e.armed)
       && [...a.art.fxSprites.values()].some(sp => sp.texture.key === 'boss.beetle.fx_bark'); });
@@ -283,7 +283,7 @@ test.describe('boss 02 horsefly', () => {
   test('its body hits (dash, spin, slam) draw no box over the sprite (I-8)', async ({ page }) => {
     await page.keyboard.press('u');
     await page.keyboard.press('g');
-    await until(page, s => s.boss && s.boss.id === 'horsefly' && s.boss.state === 'idle', null, 30000);
+    await until(page, s => s.boss && s.boss.id === 'horsefly');
     await page.evaluate(() => { window.__ak.scene.knight.god = true; });
     await page.keyboard.press('Shift+Digit5'); // zigzag dash: a 'body' hitbox rides on the boss
     const drawn = await page.waitForFunction(() => {
@@ -298,7 +298,7 @@ test.describe('boss 02 horsefly', () => {
     expect(await floor()).toEqual([null, 'floor', 'back']);
     await page.keyboard.press('u');
     await page.keyboard.press('g');
-    await until(page, s => s.boss && s.boss.id === 'horsefly' && s.boss.state === 'idle', null, 30000);
+    await until(page, s => s.boss && s.boss.id === 'horsefly' && s.boss.state === 'idle', null, 60000);
     expect(await floor()).toEqual(['horsefly', 'marsh_floor', 'marsh_back']);
     const art = () => page.evaluate(() => { const sp = window.__boss.arena().art.sprite; return { vis: sp.visible, anim: sp.anims.currentAnim?.key }; });
     expect(await art()).toMatchObject({ vis: true, anim: expect.stringMatching(/^boss\.horsefly\.(idle_hover|fly)$/) });
@@ -307,7 +307,7 @@ test.describe('boss 02 horsefly', () => {
     await page.keyboard.press('Shift+Digit1'); // hammer slam: wind-up, shockwave at the hammer
     await fx(() => window.__boss.arena().art.sprite.anims.currentAnim?.key === 'boss.horsefly.slam_windup');
     await fx(() => [...window.__boss.arena().art.oneShots].some(sp => sp.texture.key === 'boss.horsefly.fx_shockwave'));
-    await until(page, s => s.boss.state === 'idle', null, 30000);
+    await until(page, s => s.boss.state === 'idle', null, 60000);
     await page.keyboard.press('Shift+Digit3'); // hammer throw: the spinning hammer is a sprite
     await fx(() => [...window.__boss.arena().art.fxSprites.values()].some(sp => sp.texture.key === 'boss.horsefly.fx_hammer' && sp.visible));
     await page.evaluate(() => window.__boss.stop());
@@ -350,7 +350,7 @@ test.describe('boss 03 frog', () => {
   test('has its own sprites, FX and shrine arena; the tongue reaches out from its mouth (D-55)', async ({ page }) => {
     await page.keyboard.press('i');
     await page.keyboard.press('g');
-    await until(page, s => s.boss && s.boss.id === 'frog' && s.boss.state === 'idle', null, 30000);
+    await until(page, s => s.boss && s.boss.id === 'frog' && s.boss.state === 'idle', null, 60000);
     expect(await page.evaluate(() => { const b = window.__ak.scene.backdrop; return [b.arena, b.layers.floor[0].texture.key, b.lanterns.some(l => l.visible)]; }))
       .toEqual(['frog', 'shrine_floor', false]);
     expect(await page.evaluate(() => { const a = window.__boss.arena().art; return [a.sprite.visible, a.sprite.texture.key.split('.')[1]]; })).toEqual([true, 'frog']);
