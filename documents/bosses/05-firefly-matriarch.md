@@ -18,7 +18,7 @@
 | Thông số | Giá trị |
 |---|---|
 | HP | **N = 60** (600) |
-| Va chạm | 10 |
+| Va chạm | không mất máu, chỉ đòn đánh mới gây sát thương (D-57) |
 | Stagger | 9 nhát / 6 s → đèn tắt phụt, rơi xuống sàn 1500 ms (arena tối hẳn, chỉ còn đom đóm nhỏ) |
 | Ánh sáng nền | P1: arena mờ (ambient 0.6). Đèn của nàng = vùng sáng r 400 px quanh nàng |
 | Đòn mở màn | S1 Tia Lạnh · Sau stagger: luôn S3 Lao Sáng |

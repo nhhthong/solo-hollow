@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import beetle from '../../src/boss/defs/beetle.js';
 import { validateDef, telegraphs, MIN_WINDUP, applyMutation } from '../../src/boss/bossLogic.js';
-import { createFight, damageBoss, tick, spawn, dmgOf } from '../../src/boss/fight.js';
+import { createFight, damageBoss, tick, spawn } from '../../src/boss/fight.js';
 import { simulate, runSkill, countEv, knightRect } from './bossSim.js';
 
 const all = { ...beetle.skills, ...beetle.extraSkills };
@@ -41,19 +41,6 @@ describe('beetle skills', () => {
     expect(stuns[0].ms + stuns[1].ms).toBe(3000);
   });
 
-  // Knight standing inside the boss: contact hits while stunned vs while not (stunned: none, D-44).
-  const contactWhile = (skill, stunned) => {
-    const { ctx, f } = runSkill(beetle, skill, { x: 1500, knight: g => (!!g.boss.flags.stunned === stunned && g.boss.state === 'skill' ? knightRect(g.boss.x) : {}) });
-    const contact = dmgOf(f, beetle.contactDmg), stuns = ctx.events.filter(e => e.type === 'stun');
-    const inStun = t => stuns.some(e => t >= e.t && t < e.t + e.ms);
-    return ctx.hits.filter(h => h.dmg === contact && !h.knock && inStun(h.t) === stunned).length;
-  };
-  it('S1/S4: touching the stunned boss does no damage', () => {
-    expect(contactWhile('hornCharge', true)).toBe(0);
-    expect(contactWhile('elytraDive', true)).toBe(0);
-    expect(contactWhile('hornScoop', false)).toBeGreaterThan(0); // the same check does see contact hits
-  });
-
   it('a stun is the punish window: hits during it take ×1.5 and build no stagger', () => {
     const g = createFight(beetle); g.boss.state = 'idle';
     g.boss.flags.stunned = true; g.boss.dmgMul = 1.5;
@@ -84,7 +71,7 @@ describe('beetle skills', () => {
 
   it('S2 misses a knight in the air', () => {
     const { ctx } = runSkill(beetle, 'hornScoop', { x: 1150, knight: () => ({ ...knightRect(1150, 595 - 120), onGround: false }) });
-    expect(ctx.hits.filter(h => h.dmg === 18)).toHaveLength(0); // the body may still bump (contact)
+    expect(ctx.hits.filter(h => h.dmg === 18)).toHaveLength(0);
   });
 
   it('S3: two 70 px shockwaves run to both walls', () => {

@@ -5,7 +5,8 @@ import { storeSave, recordWin, recordLoss, bestOf, triesOf, earnedTrophies, next
 import { Tutorial } from './tutorial.js';
 
 const $ = id => document.getElementById(id);
-const ORDER = ROSTER.map(r => r.def.id).filter(id => id !== 'dummy');
+const SHOWN = ROSTER.filter(r => !r.hidden);
+const ORDER = SHOWN.map(r => r.def.id).filter(id => id !== 'dummy');
 
 /** p: 0..1; the bar hides at 1. */
 export function showLoading(p) {
@@ -54,7 +55,7 @@ export function bindMenu(scene, { release, sound, save, store }) {
   });
 
   /* ---- menu ---- */
-  const rows = ROSTER.map(({ def }) => {
+  const rows = SHOWN.map(({ def }) => {
     const b = document.createElement('button');
     b.type = 'button'; b.dataset.boss = def.id;
     b.append(document.createElement('span'), document.createElement('small'));

@@ -95,7 +95,7 @@ export function endSkill(f, cancelled = false) {
   for (const e of f.ents) if (e.attached || e.skillOnly) kill(f, e);
   const b = f.boss;
   b.tele = null; b.code = null; b.pose = null; b.dmgMul = 1; b.vx = 0; b.hidden = false; b.kin = false; // a walker left mid-air falls
-  b.noContact = false; b.flags.stunned = false; if (f.run.flag) b.flags[f.run.flag] = false; // a cut-short recover leaves no flag behind
+  b.flags.stunned = false; if (f.run.flag) b.flags[f.run.flag] = false; // a cut-short recover leaves no flag behind
   if (f.hold) releaseHold(f, null);
   f.run = null;
   if (!cancelled) {

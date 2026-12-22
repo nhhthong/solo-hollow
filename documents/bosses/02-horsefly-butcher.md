@@ -18,7 +18,7 @@ Ruồi trâu cái (chỉ con cái hút máu) to như con bò, vác búa tạ rè
 | Thông số | Giá trị |
 |---|---|
 | HP | **N = 60** (600) — ít hơn vì khó chém trúng khi bay |
-| Va chạm | 12 |
+| Va chạm | không mất máu, chỉ đòn đánh mới gây sát thương (D-57) |
 | Stagger | 8 nhát / 6 s → **rơi xuống sàn**, đập cánh 1500 ms |
 | Độ cao bay mặc định | đáy thân ở y ≈ 330 (cách sàn 265 px) — với tới được khi nhảy chém |
 | Đòn mở màn | S1 Búa Giáng · Sau stagger: luôn S5 Ziczac (bay lên lại) |

@@ -19,7 +19,7 @@
 | Thông số | Giá trị |
 |---|---|
 | HP | **N = 65** (650) |
-| Va chạm | 10 (P4: + độc) |
+| Va chạm | không mất máu, chỉ đòn đánh mới gây sát thương (D-57) |
 | Stagger | 9 nhát / 6 s → ngã ngồi, túi kêu xẹp 1500 ms |
 | Đòn mở màn | S4 Tĩnh Thế (dạy ngay: đừng chém khi ếch phát sáng xanh) |
 | Sau stagger | luôn S3 Phi Thân (nhảy đi) |
@@ -86,7 +86,7 @@
 - Recovery 1200 ms.
 
 ### S7 — Độc Vũ `poisonRain` + passive **Da Độc** (từ 25%)
-- **Da Độc (passive):** va chạm thân gây **Trúng độc** 3 dmg/s × 4 s; mọi nhát kiếm cộng Trúng độc (không cộng dồn, chỉ làm mới thời gian).
+- **Da Độc (passive):** mọi nhát kiếm gây thêm **Trúng độc** 3 dmg/s × 4 s (không cộng dồn, chỉ làm mới thời gian).
 - **S7:** nhảy lên bám trần 400 ms (viền vàng), nhổ **5 cục độc** ngắm người chơi cách nhau 200 ms, 700 px/s. Mỗi cục 8 dmg + Trúng độc, rơi sàn để lại vũng độc 3 s (40×200 px, 4 dmg/0.5 s).
 - Thả từ trần xuống bằng S3 (không nén).
 

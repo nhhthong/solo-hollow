@@ -7,10 +7,10 @@ const startDummy = async page => {
   await page.click('[data-boss=dummy]');
   await until(page, s => s.boss && s.boss.id === 'dummy');
 };
-// Park the boss next to the knight and keep it idle, so a test can poke it.
+// Park the boss next to the knight and keep it idle, so a test can poke it (what it had in the air goes too).
 const park = (page, dx = 130) => page.evaluate(dx => {
   const a = window.__boss.arena(), f = a.fight, k = window.__ak.scene.knight;
-  f.boss.state = 'idle'; f.idleUntil = f.t + 1e9; f.run = null; f.boss.tele = null;
+  f.boss.state = 'idle'; f.idleUntil = f.t + 1e9; f.run = null; f.boss.tele = null; f.ents = [];
   f.boss.x = k.body.center.x + dx; f.boss.facing = -1;
 }, dx);
 
@@ -364,10 +364,12 @@ test.describe('boss 04 wasp', () => {
   test.beforeEach(async ({ page }) => { ({ errors } = await openGame(page, '?dev=1')); });
   test.afterEach(() => expect(errors).toEqual([]));
 
-  test('is in the Boss menu, hovers and opens with the needle fan', async ({ page }) => {
+  test('is hidden from the Boss menu until it has art (D-58); its dev key starts it, it hovers and opens with the needle fan', async ({ page }) => {
     await page.click('#bossBtn');
-    await expect(page.locator('[data-boss=wasp]')).toHaveText('Wasp Shinobi');
-    await page.click('[data-boss=wasp]');
+    await expect(page.locator('[data-boss=frog]')).toBeVisible();
+    await expect(page.locator('[data-boss=wasp]')).toHaveCount(0);
+    await page.click('#closePanel');
+    await page.keyboard.press('o');
     await until(page, s => s.boss && s.boss.id === 'wasp' && s.boss.maxHp === 550);
     await until(page, s => s.boss.ents.some(e => e.kind === 'needle'), null, 30000);
   });

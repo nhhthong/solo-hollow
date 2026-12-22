@@ -1,6 +1,6 @@
 // Training dummy: one telegraphed rush. Exercises the boss core end to end (not part of the roster).
 export default {
-  id: 'dummy', name: 'Straw Dummy', hpHits: 12, contactDmg: 10,
+  id: 'dummy', name: 'Straw Dummy', hpHits: 12,
   size: { w: 150, h: 220 }, speed: 160,
   stagger: { hits: 9, windowMs: 6000, ms: 1500 },
   opener: 'rush', afterStagger: 'rush',

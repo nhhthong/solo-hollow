@@ -44,7 +44,7 @@ register({ steps: {
   wait: timed((f, s) => (s.scaled ? s.ms / f.diff.speed : s.ms)),
   /**
    * Punish window: shortened 10% per phase; exposed multiplies the damage the boss takes.
-   * stun: ms (not shortened): the boss is stunned (dizzy stars), its body doesn't hurt the knight (D-44).
+   * stun: ms (not shortened): the boss is stunned (dizzy stars, D-44).
    */
   recover: {
     start(f, s, st) {
@@ -54,7 +54,7 @@ register({ steps: {
       b.vx = 0;
       if (s.pose !== undefined) b.pose = s.pose;
       if (s.flag) { b.flags[s.flag] = true; f.run.flag = s.flag; }
-      if (s.stun) { b.noContact = true; b.flags.stunned = true; emit(f, 'stun', { ms: st.left }); }
+      if (s.stun) { b.flags.stunned = true; emit(f, 'stun', { ms: st.left }); }
       emit(f, 'recover', { ms: st.left });
     },
     update(f, s, st, dt) { st.left -= dt; return st.left <= 0; },
@@ -62,7 +62,7 @@ register({ steps: {
       const b = f.boss;
       b.dmgMul = 1; b.pose = null;
       if (s.flag) b.flags[s.flag] = false;
-      if (s.stun) { b.noContact = false; b.flags.stunned = false; }
+      if (s.stun) b.flags.stunned = false;
     },
   },
   face: { start: faceKnight },
@@ -85,7 +85,7 @@ register({ steps: {
   if: {
     update(f, s, st) { if (st.did) return true; st.did = true; return { push: (check(f, s.cond) ? s.then : s.else) ?? [] }; },
   },
-  /** Hide the boss (off screen): no body, no contact, spear passes. */
+  /** Hide the boss (off screen): no body, spear passes. */
   hide: { start(f, s) { f.boss.hidden = s.value ?? true; } },
   /** Start a skill next instead of rolling one (combos); cond like 'if'. */
   next: { start(f, s) { if (!s.cond || check(f, s.cond)) f.forced = s.skill; } },

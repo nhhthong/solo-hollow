@@ -7,7 +7,7 @@
 | 1 | [01-beetle-warlord.md](01-beetle-warlord.md) | Bọ hung một sừng đứng 2 chân | Giáp mặt trước, va tường, sóng chấn | ★★ (làm đầu tiên) |
 | 2 | [02-horsefly-butcher.md](02-horsefly-butcher.md) | Ruồi trâu cầm búa tạ | Bay hỗn loạn, búa ném/thu, hút máu hồi HP | ★★★ |
 | 3 | [03-frog-ronin.md](03-frog-ronin.md) | Ếch samurai | Rút kiếm chớp, lưỡi kéo, thế phản đòn, mưa | ★★★ |
-| 4 | [04-wasp-shinobi.md](04-wasp-shinobi.md) | Ong vò vẽ ninja | Phân thân, khói, đánh dấu pheromone | ★★★★ |
+| 4 | [04-wasp-shinobi.md](04-wasp-shinobi.md) | Ong vò vẽ ninja | Phân thân, khói, đánh dấu pheromone (**tạm ẩn**, chưa có hình, D-58) | ★★★★ |
 | 5 | [05-firefly-matriarch.md](05-firefly-matriarch.md) | Đom đóm | Bóng tối, mã chớp sáng báo chiêu, bầy đồng bộ | ★★★★★ |
 
 Thứ tự triển khai khuyến nghị = thứ tự bảng (mỗi boss tái dùng hệ thống của boss trước).

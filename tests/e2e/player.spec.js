@@ -146,3 +146,19 @@ test('the engine failing to load says so', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#loading')).toContainText('did not load');
 });
+
+test('sound effects load once a key is pressed, and play', async ({ page }) => {
+  await openGame(page);
+  await page.keyboard.press('j');
+  await page.waitForFunction(() => { const c = Object.values(window.__ak.sound.clips); return c.length === 15 && c.flat().length === 18; });
+  const played = await page.evaluate(async () => {
+    const { sound } = window.__ak, { SAMPLES } = await import('/src/sound.js');
+    let n = 0;
+    const make = sound.ctx.createBufferSource.bind(sound.ctx);
+    sound.ctx.createBufferSource = () => { const s = make(), start = s.start.bind(s); s.start = (...a) => { n += s.buffer.duration > 0.1 ? 1 : 0; start(...a); }; return s; };
+    await sound.ctx.resume();
+    for (const name in SAMPLES) sound.play(name);
+    return n;
+  });
+  expect(played).toBe(15);
+});

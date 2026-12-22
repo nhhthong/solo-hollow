@@ -1,24 +1,15 @@
-// All sound is made here with Web Audio: no files to download. Effects are small recipes; a fight has a drum and bass
-// loop that gets faster and fuller with the boss's phase.
+// Effects are short recordings from assets/sfx; the warnings before an attack and the fight music are made here with
+// Web Audio. The music, a drum and bass loop, gets faster and fuller with the boss's phase.
+
+/* cue: [number of takes (a random one plays), volume]. Files: assets/sfx/<cue><1..n>.mp3, cut by tools/sfx.py. */
+export const SAMPLES = {
+  swing: [3, 0.1], hit: [2, 0.5], riposte: [1, 0.55], block: [1, 0.5], perfect: [1, 0.45], hurt: [1, 0.4], guardBreak: [1, 0.65],
+  jump: [1, 0.15], land: [1, 0.15], break: [1, 0.25], slam: [1, 0.6], roar: [1, 0.35], lamp: [1, 0.8], win: [1, 0.7], lose: [1, 0.5],
+};
 
 /* A recipe is a list of voices.
  * tone: { f: [from, to] Hz, ms, vol, type, at }   noise: { n: [from, to] filter Hz, ms, vol, filter, q, at }   at: ms after the start */
 const RECIPES = {
-  swing: [{ n: [700, 3200], ms: 90, vol: 0.8, filter: 'bandpass', q: 1.2 }],
-  hit: [{ n: [2600, 300], ms: 90, vol: 0.64 }, { f: [230, 85], ms: 100, vol: 0.8, type: 'triangle' }],
-  riposte: [{ n: [5200, 300], ms: 200, vol: 0.45 }, { f: [180, 42], ms: 340, vol: 0.7, type: 'sine' }, { f: [880, 1320], ms: 240, vol: 0.16, type: 'triangle' }],
-  block: [{ n: [1500, 500], ms: 90, vol: 0.8, filter: 'bandpass', q: 2 }, { f: [330, 210], ms: 120, vol: 0.6, type: 'triangle' }],
-  perfect: [{ f: [1760, 1750], ms: 620, vol: 0.2 }, { f: [2637, 2630], ms: 480, vol: 0.13 }, { f: [4186, 4180], ms: 260, vol: 0.06 }, { n: [6000, 2400], ms: 80, vol: 0.3, filter: 'highpass' }],
-  hurt: [{ f: [210, 65], ms: 220, vol: 0.58, type: 'sawtooth' }, { n: [1300, 200], ms: 140, vol: 0.63 }],
-  guardBreak: [{ n: [4200, 200], ms: 420, vol: 0.5 }, { f: [420, 60], ms: 420, vol: 0.35, type: 'square' }],
-  jump: [{ f: [250, 430], ms: 100, vol: 0.2 }],
-  land: [{ n: [420, 90], ms: 80, vol: 0.75 }],
-  break: [{ n: [3400, 700], ms: 120, vol: 0.8, filter: 'bandpass', q: 1 }],
-  slam: [{ n: [900, 60], ms: 320, vol: 0.55 }, { f: [95, 34], ms: 380, vol: 0.6 }],
-  roar: [{ f: [95, 48], ms: 1000, vol: 0.3, type: 'sawtooth' }, { f: [101, 45], ms: 1000, vol: 0.25, type: 'sawtooth' }, { n: [800, 120], ms: 900, vol: 0.4 }],
-  lamp: [{ f: [660, 990], ms: 700, vol: 0.25 }, { f: [990, 1320], ms: 700, vol: 0.18, at: 120 }],
-  win: [0, 1, 2, 3].map(i => ({ f: Array(2).fill([440, 554, 659, 880][i]), ms: 700, vol: 0.22, type: 'triangle', at: i * 130 })),
-  lose: [0, 1, 2].map(i => ({ f: Array(2).fill([330, 262, 220][i]), ms: 800, vol: 0.22, type: 'triangle', at: i * 240 })),
   // One cue per telegraph colour (documents/bosses/README.md §1.5), so a windup can be read by ear.
   tele_normal: [{ f: [620, 740], ms: 130, vol: 0.24, type: 'triangle' }],
   tele_unblockable: [{ f: [130, 104], ms: 380, vol: 0.29, type: 'sawtooth' }, { f: [138, 108], ms: 380, vol: 0.23, type: 'sawtooth' }],
@@ -26,7 +17,7 @@ const RECIPES = {
   tele_grab: [{ f: [520, 240], ms: 320, vol: 0.31 }],
   tele_counter: [{ f: [1480, 1480], ms: 260, vol: 0.27 }],
 };
-export const SOUNDS = Object.keys(RECIPES);
+export const SOUNDS = [...Object.keys(SAMPLES), ...Object.keys(RECIPES)];
 
 const BASS = [55, 55, 65.41, 55, 82.41, 73.42, 65.41, 49]; // A minor, one note a beat pair
 const KICK = [1, 0, 0, 1, 0, 0, 1, 0];
@@ -37,6 +28,7 @@ export class Sound {
     this.on = on;
     this.makeContext = makeContext;
     this.ctx = null;
+    this.clips = {};  // cue -> decoded takes
     this.phase = 0;   // of the music; 0: silent
     this.held = false;
   }
@@ -44,7 +36,7 @@ export class Sound {
   /** Browsers allow sound only after a tap or a key: call this from one. */
   unlock() {
     try {
-      this.ctx ??= this.open(this.makeContext());
+      if (!this.ctx) { this.ctx = this.open(this.makeContext()); this.load(); }
       this.sync();
     } catch { this.on = false; } // no Web Audio: play silently
   }
@@ -59,6 +51,16 @@ export class Sound {
     return ctx;
   }
 
+  /** A take that fails to load is left out: the cue plays another or stays silent. */
+  load() {
+    for (const [name, [takes]] of Object.entries(SAMPLES)) {
+      const clips = this.clips[name] = [];
+      for (let i = 1; i <= takes; i++) {
+        fetch(`assets/sfx/${name}${i}.mp3`).then(r => r.arrayBuffer()).then(b => this.ctx.decodeAudioData(b)).then(c => clips.push(c)).catch(() => {});
+      }
+    }
+  }
+
   setOn(on) { this.on = on; if (on) this.unlock(); else this.sync(); }
   /** Silence while the menu is open or the tab is hidden. */
   hold(held) { this.held = held; this.sync(); }
@@ -71,7 +73,17 @@ export class Sound {
 
   play(name) {
     if (!this.on || this.held || !this.ctx || this.ctx.state !== 'running') return;
-    this.schedule(RECIPES[name], this.ctx.currentTime);
+    if (SAMPLES[name]) this.clip(name); else this.schedule(RECIPES[name], this.ctx.currentTime);
+  }
+
+  clip(name) {
+    const clips = this.clips[name];
+    if (!clips.length) return; // still loading
+    const src = this.ctx.createBufferSource(), gain = this.ctx.createGain();
+    src.buffer = clips[Math.floor(Math.random() * clips.length)];
+    gain.gain.value = SAMPLES[name][1];
+    src.connect(gain).connect(this.out);
+    src.start();
   }
 
   schedule(voices, t0) { for (const v of voices) this.voice(v, t0 + (v.at ?? 0) / 1000); }

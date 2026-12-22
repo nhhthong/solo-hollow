@@ -151,12 +151,12 @@ describe('frog skills', () => {
     expect(puddles[0]).toMatchObject({ w: 200, h: 40, tickMs: 500, status: { kind: 'poison' } });
   });
 
-  it('poison skin (25%): contact and blade hits poison; a puddle hurts every 0.5 s', () => {
+  it('poison skin (25%): blade hits poison; a puddle hurts every 0.5 s', () => {
     const f = createFight(frog);
     for (const t of [75, 50, 25]) f.pending.push(t);
     const hits = [];
     for (let i = 0; i < 400; i++) tick(f, 16, { player: knightRect(f.boss.x), hitPlayer: h => { hits.push({ t: f.t, ...h }); return true; } });
-    expect(f.def.mods).toMatchObject({ contactStatus: { kind: 'poison' }, hitStatus: { kind: 'poison' } });
+    expect(f.def.mods).toMatchObject({ hitStatus: { kind: 'poison' } });
     expect(hits.filter(h => h.dmg > 0).every(h => h.status?.kind)).toBe(true);
   });
 });

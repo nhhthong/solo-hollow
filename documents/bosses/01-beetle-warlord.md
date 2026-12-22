@@ -19,7 +19,7 @@ Bọ hung tê giác khổng lồ đứng 2 chân, lính gác già của rừng g
 | Thông số | Giá trị |
 |---|---|
 | HP | **N = 70** (700) |
-| Sát thương va chạm | 10 |
+| Sát thương va chạm | không mất máu, chỉ đòn đánh mới gây sát thương (D-57) |
 | Stagger | 10 nhát / 6 s → **ngã ngửa, chân quơ loạn** 1500 ms (như bọ thật bị lật) |
 | Tốc độ đi | 160 px/s |
 | Phạm vi gần / xa | < 260 / > 600 px |
@@ -27,7 +27,7 @@ Bọ hung tê giác khổng lồ đứng 2 chân, lính gác già của rừng g
 **Đòn mở màn:** S3 Dậm Đất. **Sau stagger:** luôn S5 Rít Cánh (đẩy người chơi ra).
 **Báo máu diegetic:** giáp cánh nhạt dần đen → nâu → olive → olive nứt theo P1→P4.
 
-**Cơ chế riêng — “Lún tường”:** mọi đòn lao chạm tường ⇒ boss kẹt sừng 400 ms rồi **ngã ngửa, choáng 3 giây** (tổng; nhận ×1.5 sát thương, chạm thân không mất máu — D-44, cửa sổ trừng phạt lớn nhất trận) + rơi mảnh vỏ cây từ trần.
+**Cơ chế riêng — “Lún tường”:** mọi đòn lao chạm tường ⇒ boss kẹt sừng 400 ms rồi **ngã ngửa, choáng 3 giây** (tổng; nhận ×1.5 sát thương — D-44, cửa sổ trừng phạt lớn nhất trận) + rơi mảnh vỏ cây từ trần.
 
 ## 4. Năm skill gốc (P1)
 
@@ -61,7 +61,7 @@ Bọ hung tê giác khổng lồ đứng 2 chân, lính gác già của rừng g
 - **Báo hiệu:** mở giáp cánh, cánh màng rung (`sfx.beetle.buzz`), viền vàng 800 ms.
 - Bay vụng về lên khỏi màn hình (y −200). **Bóng cam** dưới sàn bám x người chơi 900 ms → **chốt** → lóe đỏ → 350 ms sau rơi.
 - **Slam:** hitbox 240×200, 25 dmg, phá thủ. Sóng đáp đất nhỏ: cao 60, 400 px mỗi bên, 700 px/s, 12 dmg.
-- **Recovery 3000 ms – “lộ bụng”, choáng (D-44), chạm thân không mất máu:** cánh còn mở, nhận **×1.5 sát thương** (giáp cánh đang mở — cảm hứng thật: bọ hung bay kém, hở bụng khi mở elytra).
+- **Recovery 3000 ms – “lộ bụng”, choáng (D-44):** cánh còn mở, nhận **×1.5 sát thương** (giáp cánh đang mở — cảm hứng thật: bọ hung bay kém, hở bụng khi mở elytra).
 
 ### S5 — Rít Cánh `stridulate`
 - **Báo hiệu:** cọ bụng vào mép giáp, rung thân, viền vàng.

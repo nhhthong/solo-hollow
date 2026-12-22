@@ -12,7 +12,7 @@ const plunge = { t: 'fly', to: 'ground', aim: true, speed: 1800, hit: { w: 120, 
 const landing = { t: 'spawn', kind: 'zone', tag: 'landing', at: 'aim', w: 160, h: 18, y: 'floor', harmless: true, skillOnly: true };
 
 export default {
-  id: 'frog', name: 'Frog Ronin', hpHits: 65, contactDmg: 10,
+  id: 'frog', name: 'Frog Ronin', hpHits: 65,
   size: { w: 140, h: 190 }, walk: { speed: 180, stopAt: 260 },
   stagger: { hits: 9, windowMs: 6000, ms: 1500 },
   opener: 'stillStance', afterStagger: 'leapPlunge',
@@ -136,7 +136,7 @@ export default {
         ],
       },
     },
-    // Poison skin: contact and every blade hit poison (3/s × 4 s, refreshed not stacked).
-    25: { type: 'add', skill: 'poisonRain', plus: { contactStatus: { kind: 'poison' }, hitStatus: { kind: 'poison' } } },
+    // Poison skin: every blade hit poisons (3/s × 4 s, refreshed not stacked).
+    25: { type: 'add', skill: 'poisonRain', plus: { hitStatus: { kind: 'poison' } } },
   },
 };
