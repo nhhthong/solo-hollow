@@ -60,6 +60,7 @@ export const LAYERS = Object.freeze([
 /**
  * Arena art of one boss fight, drawn in place of the room's layers (same keys, factors and depths). Only the
  * fields that differ. Horsefly: Drowned Marsh; its floor's walkable edge is at 860 of 1080, 10 px under the feet.
+ * Frog: Rain Shrine, floor edge at 768; no lanterns hang in its frame, so no lantern light.
  */
 export const ARENA_LAYERS = Object.freeze({
   horsefly: {
@@ -67,6 +68,12 @@ export const ARENA_LAYERS = Object.freeze({
     mid: { tex: 'marsh_mid', file: 'assets/bg/marsh_mid.webp', blur: 0.8, tint: 0xc4c4cc },
     floor: { tex: 'marsh_floor', file: 'assets/bg/marsh_floor.webp', y: CONFIG.groundY + 10 - 860 },
     frame: { tex: 'marsh_frame', file: 'assets/bg/marsh_frame.webp' },
+  },
+  frog: {
+    back: { tex: 'shrine_back', file: 'assets/bg/shrine_back.webp', blur: 1, tint: 0xc4c8d4 },
+    mid: { tex: 'shrine_mid', file: 'assets/bg/shrine_mid.webp', y: -26, blur: 0.6, tint: 0xc4c4cc },
+    floor: { tex: 'shrine_floor', file: 'assets/bg/shrine_floor.webp', y: CONFIG.groundY - 10 - 768 },
+    frame: { tex: 'shrine_frame', file: 'assets/bg/shrine_frame.webp', lanterns: false },
   },
 });
 

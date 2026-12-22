@@ -46,7 +46,7 @@ export class BossArt {
     if (id && !this.manifests[id]) this.buildAnims(id);
     this.manifest = this.manifests[id] ?? null;
     this.clearFx();
-    this.memo = { x: null, skill: null, held: false };
+    this.memo = { x: null, skill: null, held: false, anim: null };
     this.hideBody();
     this.sprite.anims.stop();
     if (this.manifest) this.sprite.setOrigin(this.manifest.originX, this.manifest.originY);
@@ -81,7 +81,8 @@ export class BossArt {
     if (s.hold) memo.held = true;
     const moving = memo.x !== null && Math.abs(s.x - memo.x) > 0.5;
     memo.x = s.x;
-    const name = pickAnim(f.def.id, s, currentStep(f), { moving, held: memo.held });
+    const name = pickAnim(f.def.id, s, currentStep(f), { moving, held: memo.held, anim: memo.anim });
+    memo.anim = name;
     if (!name) { this.hideBody(); return; }
     const key = `boss.${f.def.id}.${name}`;
     if (sp.anims.currentAnim?.key !== key) sp.play(key);
@@ -102,6 +103,7 @@ export class BossArt {
     if (!this.manifest?.fx) return false;
     const spec = entArt(this.id, e);
     if (!spec) return false;
+    if (spec.hide) return true;
     this.seen.add(e);
     const key = `boss.${this.id}.fx_${spec.fx}`, m = this.manifest.fx[spec.fx];
     if (spec.tile) return this.drawTiles(e, key, m);
@@ -111,7 +113,20 @@ export class BossArt {
     else if (sp.anims.currentAnim?.key !== key) sp.play(key);
     sp.setOrigin(m.originX, m.originY).setPosition(e.x, fxY(e, m)).setFlipX(spec.flipX).setRotation(spec.rot ?? 0);
     sp.endFx = spec.endFx; sp.endAt = [e.x, e.y];
+    if (spec.reel) this.drawReel(e, sp, spec);
     return true;
+  }
+
+  /** The strip between the boss and an FX sprite it shoots out (frog's tongue); it goes with the sprite. */
+  drawReel(e, sp, { reel, flipX }) {
+    if (!sp.reel) {
+      sp.reel = this.scene.add.image(0, 0, `boss.${this.id}.fx_${reel.fx}`).setDepth(this.entsDepth - 0.01);
+      sp.once('destroy', () => sp.reel.destroy());
+    }
+    const dir = flipX ? -1 : 1, x0 = this.sprite.x + dir * reel.x, y0 = this.sprite.y + reel.y;
+    const dx = (e.x - x0) * dir, dy = e.y - y0, tilt = Math.atan2(dy, dx) * dir;
+    sp.setRotation(tilt);
+    sp.reel.setPosition((x0 + e.x) / 2, (y0 + e.y) / 2).setRotation(tilt).setDisplaySize(Math.hypot(dx, dy), sp.reel.height);
   }
 
   /** A row of FX tiles across the entity (mud), each starting on another frame so they don't pulse together. */

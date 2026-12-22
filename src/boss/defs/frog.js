@@ -1,4 +1,4 @@
-// Boss 03 — Vũ Kiếm Lãng Khách (documents/bosses/03-frog-ronin.md). Greybox placeholder art.
+// Boss 03 — Vũ Kiếm Lãng Khách (documents/bosses/03-frog-ronin.md).
 import { weights as W } from './weights.js';
 
 const G = 595; // arena floor (ARENA.groundY)

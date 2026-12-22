@@ -19,11 +19,13 @@ function hatAndBlade(p, s, alpha) {
   const hx = s.x - s.facing * 20, hy = s.y - s.h * 0.45;
   g.lineStyle(8, 0x2a2a30, alpha).lineBetween(hx, hy, hx - s.facing * 110, hy + 40);
   g.lineStyle(6, 0xb03a2a, alpha).lineBetween(hx, hy, hx + s.facing * 26, hy - 10);
-  if (p.gt < p.glintUntil) {
-    const gx = hx + s.facing * 30, gy = hy - 12;
-    g.fillStyle(0xffffff, 1).fillTriangle(gx - 26, gy, gx + 26, gy, gx, gy - 5).fillTriangle(gx - 26, gy, gx + 26, gy, gx, gy + 5);
-    g.fillTriangle(gx, gy - 26, gx, gy + 26, gx - 5, gy).fillTriangle(gx, gy - 26, gx, gy + 26, gx + 5, gy);
-  }
+  if (p.gt < p.glintUntil) drawGlint(g, hx + s.facing * 30, hy - 12);
+}
+
+/** A four-point flash: the blade shows 300 ms before the dash (also over sprite art). */
+export function drawGlint(g, x, y) {
+  g.fillStyle(0xffffff, 1).fillTriangle(x - 26, y, x + 26, y, x, y - 5).fillTriangle(x - 26, y, x + 26, y, x, y + 5);
+  g.fillTriangle(x, y - 26, x, y + 26, x - 5, y).fillTriangle(x, y - 26, x, y + 26, x + 5, y);
 }
 
 /** Greybox wasp: wings, striped amber diamond, stinger; P4 the stripes glow. */
