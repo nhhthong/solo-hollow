@@ -30,6 +30,8 @@ Frames are 260×300 (`assets/meta.json`), all at the same scale with the feet on
 | Beetle | 460×420 | y=400 |
 | Horsefly | 372×320, long sheets wrap into a grid up to 4096 px wide | y=314 |
 
+The dummy and bosses 03–05 are still drawn as shapes. Prompts for their art: [ASSET-PROMPTS.md](../documents/bosses/ASSET-PROMPTS.md).
+
 ## Parallax
 
 `assets/bg/` holds the four layers of the room, cut from 2880×1440 art for the 1440×720 view (`LAYERS` in `src/logic.js`):
