@@ -37,7 +37,7 @@ The first fight teaches the moves.
 | Wasp Shinobi | clones: only the real one casts a shadow | jump again in the air |
 | Firefly Matriarch | darkness, and a lamp that flashes the next attack | survive one killing blow a fight |
 
-The frog, wasp and firefly are fully playable but still drawn as simple shapes.
+The wasp is fully playable but still drawn as simple shapes.
 
 If flashing lights bother you, turn on **Reduce flashes** in the menu.
 

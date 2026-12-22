@@ -1,0 +1,46 @@
+{
+  "id": "firefly",
+  "frameWidth": 340,
+  "frameHeight": 286,
+  "originX": 0.5,
+  "originY": 0.7028,
+  "sheets": {"hover": 6, "fly": 4, "cast": 4, "release": 4, "dash": 4, "devour": 4, "flare": 6, "fall": 4, "transform": 6, "death": 8},
+  "anims": {
+    "hover": {"sheet": "hover", "rate": 10, "repeat": -1},
+    "fly": {"sheet": "fly", "rate": 12, "repeat": -1},
+    "cast_windup": {"sheet": "cast", "start": 0, "end": 1, "rate": 6, "repeat": 0},
+    "cast": {"sheet": "cast", "start": 2, "end": 3, "rate": 6, "repeat": 0},
+    "release": {"sheet": "release", "rate": 6, "repeat": 0},
+    "dash_windup": {"sheet": "dash", "start": 0, "end": 1, "rate": 8, "repeat": 0},
+    "dash": {"sheet": "dash", "start": 2, "end": 3, "rate": 14, "repeat": -1},
+    "devour": {"sheet": "devour", "rate": 12, "repeat": -1},
+    "flare_curl": {"sheet": "flare", "start": 0, "end": 2, "rate": 5, "repeat": 0},
+    "flare": {"sheet": "flare", "start": 3, "end": 5, "rate": 10, "repeat": 0},
+    "stagger_fall": {"sheet": "fall", "start": 0, "end": 0, "rate": 1, "repeat": 0},
+    "stagger_land": {"sheet": "fall", "start": 1, "end": 1, "rate": 1, "repeat": 0},
+    "exhausted": {"sheet": "fall", "start": 2, "end": 3, "rate": 3, "repeat": -1},
+    "transform": {"sheet": "transform", "rate": 6, "repeat": 0},
+    "death": {"sheet": "death", "rate": 8, "repeat": 0}
+  },
+  "fx": {
+    "mote": {"frames": 2, "frameWidth": 54, "frameHeight": 51, "originX": 0.5, "originY": 0.5},
+    "lure": {"frames": 2, "frameWidth": 51, "frameHeight": 78, "originX": 0.5, "originY": 0.6},
+    "lure_armed": {"frames": 1, "frameWidth": 50, "frameHeight": 78, "originX": 0.5, "originY": 0.6},
+    "lure_break": {"frames": 1, "frameWidth": 54, "frameHeight": 100, "originX": 0.5, "originY": 0.5},
+    "worm": {"frames": 4, "frameWidth": 76, "frameHeight": 44, "originX": 0.5, "originY": 0.9091},
+    "worm_latched": {"frames": 2, "frameWidth": 47, "frameHeight": 50, "originX": 0.5, "originY": 0.5},
+    "blood": {"frames": 4, "frameWidth": 204, "frameHeight": 136, "originX": 0.5, "originY": 0.5},
+    "lamp": {"frames": 42, "frameWidth": 84, "frameHeight": 73, "originX": 0.5, "originY": 0.5}
+  },
+  "marks": {
+    "hover": [{"lamp": [-72, -20, 0], "eyes": [[78, -58], [99, -58]]}, {"lamp": [-73, -20, 1], "eyes": [[77, -59], [99, -58]]}, {"lamp": [-89, -16, 2], "eyes": [[77, -58], [98, -57]]}, {"lamp": [-71, -19, 3], "eyes": [[77, -59], [98, -58]]}, {"lamp": [-72, -20, 4], "eyes": [[78, -59], [99, -58]]}, {"lamp": [-71, -20, 5], "eyes": [[78, -58], [100, -57]]}],
+    "fly": [{"lamp": [-71, -21, 6], "eyes": [[78, -59], [100, -58]]}, {"lamp": [-71, -21, 7], "eyes": [[78, -59], [100, -59]]}, {"lamp": [-71, -17, 8], "eyes": [[78, -59], [100, -59]]}, {"lamp": [-71, -21, 9], "eyes": [[78, -59], [100, -59]]}],
+    "cast": [{"lamp": [-71, -22, 10], "eyes": [[77, -60], [99, -59]]}, {"lamp": [-70, -24, 11], "eyes": [[69, -43], [90, -40]]}, {"lamp": [-57, -22, 12], "eyes": [[52, -110], [75, -112]]}, {"lamp": [-58, -20, 13], "eyes": [[54, -108], [77, -110]]}],
+    "release": [{"lamp": [-73, -19, 14], "eyes": [[76, -58], [98, -58]]}, {"lamp": [-73, -18, 15], "eyes": [[75, -56], [96, -54]]}, {"lamp": [-73, -19, 16], "eyes": [[76, -58], [98, -58]]}, {"lamp": [-72, -19, 17], "eyes": [[76, -58], [98, -57]]}],
+    "dash": [{"lamp": [-72, -22, 18], "eyes": [[77, -60], [99, -59]]}, {"lamp": [-59, -19, 19], "eyes": [[27, -39], [48, -36]]}, {"lamp": [-92, -55, 20], "eyes": [[77, -57], [98, -56]]}, {"lamp": [-91, -54, 21], "eyes": [[78, -57], [100, -56]]}],
+    "devour": [{"lamp": [-58, -5, 22], "eyes": [[76, -63], [98, -64]]}, {"lamp": [-58, -5, 23], "eyes": [[77, -61], [98, -61]]}, {"lamp": [-58, -3, 24], "eyes": [[76, -59], [98, -59]]}, {"lamp": [-57, -3, 25], "eyes": [[77, -72], [98, -73]]}],
+    "flare": [{"lamp": [15, 29, 26], "eyes": [[75, -56], [97, -54]]}, {"lamp": [28, 11, 27]}, {"lamp": [27, 13, 28]}, {"lamp": [-15, 23, 29], "eyes": [[81, -79], [104, -81]]}, {"lamp": [-12, 26, 30], "eyes": [[55, -109], [79, -114]]}, {"lamp": [-3, 28, 31], "eyes": [[60, -100], [85, -106]]}],
+    "fall": [{"lamp": [-57, -3, 32], "eyes": [[78, -60], [99, -60]]}, {"lamp": [-81, -37, 33], "eyes": [[77, -35], [98, -33]]}, {"lamp": [-82, -36, 34]}, {"lamp": [-80, -38, 35]}],
+    "transform": [{"lamp": [-73, -20, 36], "eyes": [[77, -60], [99, -59]]}, {"lamp": [-45, -11, 37], "eyes": [[39, -79], [51, -75]]}, {"lamp": [-41, -1, 38]}, {"lamp": [-58, -5, 39]}, {"lamp": [-64, -6, 40]}, {"lamp": [-71, -20, 41], "eyes": [[80, -59], [101, -58]]}]
+  }
+}

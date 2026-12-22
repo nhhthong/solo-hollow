@@ -1,4 +1,4 @@
-// Boss 05 — Huỳnh Mẫu Đèn Tàn (documents/bosses/05-firefly-matriarch.md). Greybox placeholder art.
+// Boss 05 — Huỳnh Mẫu Đèn Tàn (documents/bosses/05-firefly-matriarch.md).
 import { code } from '../mechanics/firefly.js';
 import { ARENA } from '../sim.js';
 import { weights as W } from './weights.js';

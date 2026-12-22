@@ -54,11 +54,16 @@ export class BossArt {
 
   hideBody() { this.sprite.setVisible(false); this.glow.setVisible(false); }
 
-  /** One-shot FX that a fight event plays at (x, y), if this boss has one. */
-  playEvent(type, x, y) {
-    const ev = this.manifest?.fx && eventFx(this.id, type);
-    if (ev) this.playOnce(ev.fx, x, y);
+  /** One-shot FX that a fight event plays, if this boss has one. b: the boss; knightX: who a body FX is thrown at. */
+  playEvent(type, b, groundY, knightX) {
+    const ev = this.manifest?.fx && eventFx(this.id, type), dir = knightX < b.x ? -1 : 1;
+    if (!ev) return;
+    if (ev.body) this.playOnce(ev.fx, b.x + (dir * b.w) / 2, b.y - b.h / 2, dir < 0);
+    else this.playOnce(ev.fx, b.x, groundY);
   }
+
+  /** What the manifest marks on the frame shown now (firefly: lamp and eyes), or undefined. */
+  get mark() { return this.sprite.visible ? this.manifest?.marks?.[this.sprite.texture.key.split('.')[2]]?.[this.sprite.frame.name] : undefined; }
 
   /** Animations of boss `id`, once its art has loaded (manifest + sheets). */
   buildAnims(id) {
@@ -158,10 +163,10 @@ export class BossArt {
   }
 
   /** A one-shot FX anim at (x, y), gone when it ends. */
-  playOnce(name, x, y) {
+  playOnce(name, x, y, flipX = false) {
     const m = this.manifest?.fx?.[name];
     if (!m) return;
-    const sp = this.scene.add.sprite(x, y, `boss.${this.id}.fx_${name}`).setDepth(this.entsDepth).setOrigin(m.originX, m.originY);
+    const sp = this.scene.add.sprite(x, y, `boss.${this.id}.fx_${name}`).setDepth(this.entsDepth).setOrigin(m.originX, m.originY).setFlipX(flipX);
     this.oneShots.add(sp);
     sp.once('animationcomplete', () => { this.oneShots.delete(sp); sp.destroy(); });
     sp.play(`boss.${this.id}.fx_${name}`);
