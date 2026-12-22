@@ -9,7 +9,8 @@ import { BossHud } from './bossHud.js';
 import { KnightFx } from './knightFx.js';
 import { FireflyView } from './fireflyView.js';
 import { HitboxOverlay, bindDevKeys } from './devTools.js';
-import { drawBody, drawStars, drawShadow, drawEnt, drawRain, drawDiveLine } from './greybox.js';
+import { drawBody, drawStars, drawShadow, drawEnt, drawRain, drawDiveLine, drawGlint } from './greybox.js';
+import { glintAt } from '../art/index.js';
 
 const DEPTH = { boss: 4.8, ents: 6, blind: 23, debug: 25 };
 /** Bosses that need a layer of their own (darkness and lights), by def.look.body. */
@@ -151,6 +152,8 @@ export class BossArena {
       if (f.def.shadow) drawShadow(p, s.x, s.y, alpha);
       if (art.active) art.draw(f, s, { alpha, flash, deadAt: this.deadAt });
       else drawBody(p, s, alpha, flash);
+      const glint = art.active && gt < this.glintUntil && glintAt(this.id);
+      if (glint) drawGlint(this.ge, s.x + s.facing * glint.x, s.y + glint.y);
       if (s.state === 'stagger' || s.flags.stunned) drawStars(p, s);
     }
     if (alpha <= 0 || !art.active) art.hideBody();

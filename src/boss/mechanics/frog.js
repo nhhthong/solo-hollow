@@ -18,7 +18,7 @@ register({ steps: {
       segBoxes(f, x0, y0, x1, y1, 40, 70 - 20, { dmg: s.lineDmg ?? 10, harmless: true, kind: 'line', tag: 'slash', skillOnly: true });
       b.x = x1; b.y = y1;
       if (y1 >= a.groundY) { b.kin = false; b.air = false; }
-      emit(f, 'blink', { x0, x1 });
+      emit(f, 'blink', { x0, y0, x1, y1 });
     },
   },
   /** Every slash line cuts once (10 dmg) and fades. */

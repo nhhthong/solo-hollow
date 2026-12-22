@@ -1,6 +1,6 @@
 # Prompt tạo asset còn thiếu
 
-Còn 4 nhân vật đang vẽ bằng hình khối: Hình nộm, Boss 03, 04, 05. File này có prompt cho 41 sheet nhân vật, 13 FX và 3 sàn đấu (tùy chọn).
+Còn 3 nhân vật đang vẽ bằng hình khối: Hình nộm, Boss 04, 05. Boss 03 và sàn của nó đã có hình trong game; prompt giữ lại để tạo lại khi cần. File này có prompt cho 41 sheet nhân vật, 13 FX và 3 sàn đấu (tùy chọn).
 
 Prompt viết tiếng Anh, tả nét vẽ thay vì gọi tên game khác, để hình ra cùng bộ với hiệp sĩ và hai boss đã có.
 
@@ -596,4 +596,4 @@ Số khung ở đây ít hơn mục 7 của tài liệu boss: gộp động tác
 
 ## Khi có ảnh
 
-Gửi file PNG. Việc còn lại là code: thêm khóa nền magenta vào `tools/sheet_key.py` (hiện chỉ khóa màu xanh lá), viết script cắt, `manifest.json` và `src/boss/art/<boss>.js`. Nền magenta vì ếch, chất độc và đèn đom đóm có màu xanh, dễ bị xóa lẫn với nền xanh lá.
+Gửi file PNG. Việc còn lại là code: viết script cắt (theo mẫu `tools/frog_sheets.py`), `manifest.json` và `src/boss/art/<boss>.js`. Nền magenta vì ếch, chất độc và đèn đom đóm có màu xanh, dễ bị xóa lẫn với nền xanh lá.

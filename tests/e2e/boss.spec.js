@@ -346,6 +346,17 @@ test.describe('boss 03 frog', () => {
     await until(page, s => s.boss.ents.some(e => e.kind === 'glob' || e.kind === 'puddle'), null, 30000);
     await page.keyboard.press('[');
   });
+
+  test('has its own sprites, FX and shrine arena; the tongue reaches out from its mouth (D-55)', async ({ page }) => {
+    await page.keyboard.press('i');
+    await page.keyboard.press('g');
+    await until(page, s => s.boss && s.boss.id === 'frog' && s.boss.state === 'idle', null, 30000);
+    expect(await page.evaluate(() => { const b = window.__ak.scene.backdrop; return [b.arena, b.layers.floor[0].texture.key, b.lanterns.some(l => l.visible)]; }))
+      .toEqual(['frog', 'shrine_floor', false]);
+    expect(await page.evaluate(() => { const a = window.__boss.arena().art; return [a.sprite.visible, a.sprite.texture.key.split('.')[1]]; })).toEqual([true, 'frog']);
+    await page.keyboard.press('Shift+Digit2');
+    await page.waitForFunction(() => [...window.__boss.arena().art.fxSprites.values()].some(sp => sp.texture.key === 'boss.frog.fx_tongue' && sp.reel?.displayWidth > 60), null, { timeout: 30000 });
+  });
 });
 
 test.describe('boss 04 wasp', () => {

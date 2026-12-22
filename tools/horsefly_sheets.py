@@ -26,26 +26,6 @@ def green_sheet(name):
     unblend_star(raw, STAR, STAR_BOX)
     return key_out(Image.fromarray(raw.astype(np.uint8)), 40)
 
-def specks(rgba, n=12):
-    m = rgba[..., 3] > 20
-    lab, k = nd.label(m, structure=np.ones((3, 3)))
-    if k:
-        sizes = nd.sum(m, lab, range(1, k + 1))
-        rgba[np.isin(lab, 1 + np.nonzero(sizes < n)[0])] = 0
-    return rgba
-
-def cells(rgba, n):
-    """n frames side by side: each frame = the components whose centre lies in its column."""
-    m = rgba[..., 3] > 30
-    lab, k = nd.label(m, structure=np.ones((3, 3)))
-    com = nd.center_of_mass(m, lab, range(1, k + 1)); cw = rgba.shape[1] / n
-    out = []
-    for i in range(n):
-        ids = [j + 1 for j in range(k) if min(n - 1, int(com[j][1] // cw)) == i]
-        img = rgba.copy(); img[~nd.binary_dilation(np.isin(lab, ids), iterations=2)] = 0
-        out.append(img)
-    return out
-
 def full_rows():
     """{name: [frame rgba]} from the full sheet: frames found by the pale skulls in each row (as split_v1 did)."""
     src = D + 'full_sheet_v1.png'
@@ -80,9 +60,6 @@ def full_rows():
     rows['throw'] = rows['throw'][:3]          # frame 4 is the thrown hammer alone (the FX "hammer" has it)
     del rows['idle_hover']
     return rows
-
-def bbox(img, t=40):
-    ys, xs = np.nonzero(img[..., 3] > t); return xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
 
 def body_x(img):
     """x of the body's centre: opaque pixels that are not the rusty hammer."""
