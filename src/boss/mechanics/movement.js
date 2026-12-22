@@ -1,6 +1,6 @@
 // Steps that move the boss: dash, warp, fall, fly, lunge.
-import { kill, emit, spd, sign, clampX, midX, moveTowards, playerMidY } from '../sim.js';
-import { attachHit, segBoxes } from './spawning.js';
+import { kill, emit, spd, sign, clampX, moveTowards, playerMidY } from '../sim.js';
+import { attachHit } from './spawning.js';
 import { register } from './registry.js';
 
 /** Where a 'fly' step goes, by its `to` (default hover): [x of the body, y of its bottom]. */
@@ -10,14 +10,7 @@ const FLY_TO = {
   ground: (f, s) => [inside(f, s.aim ? aimX(f) ?? f.boss.x : f.boss.x + (s.dx ?? 0) * f.boss.facing), f.arena.groundY],
   above: (f, s) => [inside(f, f.player.x), s.y ?? f.def.slamY ?? f.def.hoverY],
   aim: (f, s) => [inside(f, aimX(f) ?? f.player.x), s.y ?? f.boss.y], // the last lock
-  aimAbove: (f, s) => [inside(f, aimX(f) ?? f.boss.x), f.arena.groundY - (s.h ?? 450)],
   ceil: (f, s) => [s.x === undefined ? f.boss.x : inside(f, s.x), f.arena.ceilY + f.boss.h],
-  corner(f) { // ceiling corner on the knight's side (wasp S2)
-    const b = f.boss, a = f.arena;
-    return [f.player.x < midX(f) ? a.minX + b.w / 2 + 40 : a.maxX - b.w / 2 - 40, a.ceilY + b.h + 20];
-  },
-  slot: f => [f.run.vars.slot.x, f.run.vars.slot.y],
-  besidePlayer: (f, s) => [inside(f, f.player.x + (sign(f.boss.x - f.player.x) || 1) * (s.dx ?? 250)), f.arena.groundY],
 };
 const inside = (f, x) => clampX(f, x, f.boss.w);
 const aimX = f => f.run.vars.aim?.x;
@@ -56,16 +49,6 @@ register({ steps: {
     start(f, s) {
       const e = f.ents.find(x => x.tag === s.tag && !x.dead);
       f.boss.x = inside(f, e ? e.x : f.player.x);
-    },
-  },
-  /** Step behind the knight (relative to where they face) and face them. */
-  warpBehind: {
-    start(f, s) {
-      const b = f.boss, p = f.player;
-      b.x = inside(f, p.x - (p.facing || 1) * (s.dist ?? 130));
-      b.facing = sign(p.x - b.x) || b.facing;
-      if (s.floor) { b.y = f.arena.groundY; b.kin = true; } // wasp S3: appears standing behind the knight
-      emit(f, 'warp');
     },
   },
   /** Drop from height px above the floor with vy, carrying a hitbox until it lands. */
@@ -120,7 +103,6 @@ register({ steps: {
       const b = f.boss, aim = f.run.vars.aim ?? { x: f.player.x, y: playerMidY(f) };
       const ty = s.toFloor ? f.arena.groundY : Math.min(f.arena.groundY, aim.y + b.h / 2), dx = aim.x - b.x, dy = ty - b.y, d = Math.hypot(dx, dy) || 1;
       st.ux = dx / d; st.uy = dy / d; st.left = s.dist ?? d + (s.past ?? 0); // past: carry on through the aim
-      st.x0 = b.x; st.y0 = b.y - b.h / 2;
       if (Math.abs(dx) > 4) b.facing = Math.sign(dx);
       b.air = true; b.falling = false; b.kin = true;
       if (s.hit) st.box = attachHit(f, s.hit);
@@ -135,10 +117,6 @@ register({ steps: {
       b.x = inside(f, b.x);
       return st.left <= 0 || stop;
     },
-    end(f, s, st) {
-      if (st.box) kill(f, st.box);
-      const b = f.boss, tr = s.trail; // a light trail along the path (firefly S3)
-      if (tr) segBoxes(f, st.x0, st.y0, b.x, b.y - b.h / 2, tr.h, -tr.h / 2, { dmg: tr.dmg, life: tr.life, kind: 'trail', glow: 50 });
-    },
+    end(f, s, st) { if (st.box) kill(f, st.box); },
   },
 } });

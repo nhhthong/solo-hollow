@@ -1,6 +1,6 @@
 // Headless knight for boss-fight tests: stands, pokes with the spear, optionally takes hits.
 import { createFight, tick, snapshot, startSkill as startSkillFn } from '../../src/boss/fight.js';
-import { newCombat, resolveHit, attackBox, activeFx, CONFIG } from '../../src/logic.js';
+import { newCombat, resolveHit, attackBox, CONFIG } from '../../src/logic.js';
 
 const W = CONFIG.body.width * CONFIG.scale, H = CONFIG.body.height * CONFIG.scale;
 
@@ -38,7 +38,7 @@ export function simulate(opts) {
       spear = attackBox(ctx.x, opts.spearBottom?.(f) ?? 595, facing, swingMs, ctx.prevMs);
       ctx.prevMs = swingMs;
     }
-    const player = { ...knightRect(ctx.x), facing, mode: opts.block ? 'blockHold' : 'idle', fx: activeFx(ctx.pc, f.t), ...opts.knight?.(f, ctx) };
+    const player = { ...knightRect(ctx.x), facing, mode: opts.block ? 'blockHold' : 'idle', ...opts.knight?.(f, ctx) };
     if (f.hold) Object.assign(player, knightRect(f.hold.x, f.hold.y));
     ctx.facing = player.facing;
     const ev = tick(f, dt, { player, spear, swingId: ctx.swingId, hitPlayer });

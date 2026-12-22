@@ -1,13 +1,13 @@
 # Boss Roster — Ant Knight (solo-hollow)
 
-5 boss lấy cảm hứng Hollow Knight. Mỗi boss: **5 skill gốc** (độ khó cao mặc định) + **3 lần đột biến** khi máu chạm 75% / 50% / 25%.
+5 boss lấy cảm hứng Hollow Knight. Trong game hiện có boss 1 và 2; boss 3, 4, 5 **đã gỡ code và hình để thiết kế lại** (D-61), file của chúng là bản thiết kế cũ. Mỗi boss: **5 skill gốc** (độ khó cao mặc định) + **3 lần đột biến** khi máu chạm 75% / 50% / 25%.
 
 | # | File | Boss | Trục cơ chế chính | Độ phức tạp code |
 |---|---|---|---|---|
 | 1 | [01-beetle-warlord.md](01-beetle-warlord.md) | Bọ hung một sừng đứng 2 chân | Giáp mặt trước, va tường, sóng chấn | ★★ (làm đầu tiên) |
 | 2 | [02-horsefly-butcher.md](02-horsefly-butcher.md) | Ruồi trâu cầm búa tạ | Bay hỗn loạn, búa ném/thu, hút máu hồi HP | ★★★ |
 | 3 | [03-frog-ronin.md](03-frog-ronin.md) | Ếch samurai | Rút kiếm chớp, lưỡi kéo, thế phản đòn, mưa | ★★★ |
-| 4 | [04-wasp-shinobi.md](04-wasp-shinobi.md) | Ong vò vẽ ninja | Phân thân, khói, đánh dấu pheromone (**tạm ẩn**, chưa có hình, D-58) | ★★★★ |
+| 4 | [04-wasp-shinobi.md](04-wasp-shinobi.md) | Ong vò vẽ ninja | Phân thân, khói, đánh dấu pheromone | ★★★★ |
 | 5 | [05-firefly-matriarch.md](05-firefly-matriarch.md) | Đom đóm | Bóng tối, mã chớp sáng báo chiêu, bầy đồng bộ | ★★★★★ |
 
 Thứ tự triển khai khuyến nghị = thứ tự bảng (mỗi boss tái dùng hệ thống của boss trước).
@@ -114,7 +114,7 @@ src/
     mechanics/          # THUẦN: bước timeline, hành vi thực thể, hiệu ứng nền; tự đăng ký vào registry.js
     defs/               # data-only: chỉ số, skill, đột biến của từng boss
     art/                # THUẦN: chọn sprite cho boss có art
-    view/               # Phaser: arena.js chạy trận; bossArt, greybox, bossHud, knightFx, fireflyView, devTools
+    view/               # Phaser: arena.js chạy trận; bossArt, greybox, bossHud, knightFx, devTools
 tests/unit/             # fight, bossLogic, registry (mọi tên trong def đã đăng ký), một file cho mỗi boss
 ```
 

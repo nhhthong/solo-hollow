@@ -1,6 +1,6 @@
 # Prompt tạo asset còn thiếu
 
-Còn 2 nhân vật đang vẽ bằng hình khối: Hình nộm và Boss 04. Boss 04 tạm ẩn khỏi menu tới khi có hình; có hình rồi thì bỏ `hidden: true` trong `src/boss/defs/index.js` (D-58). Boss 03, 05 và sàn của chúng đã có hình trong game (sàn boss 05 là nhà thờ dưới vực, không theo theme `grove` ở mục C); prompt giữ lại để tạo lại khi cần. File này có prompt cho 41 sheet nhân vật, 13 FX và 3 sàn đấu (tùy chọn).
+Trong game còn Hình nộm đang vẽ bằng hình khối. Prompt của Boss 03, 04, 05 theo **thiết kế cũ**, giữ lại để tham khảo: ba boss này đã gỡ khỏi game để thiết kế lại (D-61). File này có prompt cho 41 sheet nhân vật, 13 FX và 3 sàn đấu (tùy chọn).
 
 Prompt viết tiếng Anh, tả nét vẽ thay vì gọi tên game khác, để hình ra cùng bộ với hiệp sĩ và hai boss đã có.
 
@@ -596,4 +596,4 @@ Số khung ở đây ít hơn mục 7 của tài liệu boss: gộp động tác
 
 ## Khi có ảnh
 
-Gửi file PNG. Việc còn lại là code: viết script cắt (theo mẫu `tools/frog_sheets.py`), `manifest.json` và `src/boss/art/<boss>.js`. Nền magenta vì ếch, chất độc và đèn đom đóm có màu xanh, dễ bị xóa lẫn với nền xanh lá.
+Gửi file PNG. Việc còn lại là code: viết script cắt (theo mẫu `tools/frog_sheets.py` ở commit `4b5b19d`), `manifest.json` và `src/boss/art/<boss>.js`. Nền magenta vì ếch, chất độc và đèn đom đóm có màu xanh, dễ bị xóa lẫn với nền xanh lá.

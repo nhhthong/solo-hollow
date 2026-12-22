@@ -3,21 +3,17 @@
 // greybox drawing (view/greybox.js); giving it art = one file like beetle.js and one line in ART.
 import beetle from './beetle.js';
 import horsefly from './horsefly.js';
-import frog from './frog.js';
-import firefly from './firefly.js';
 
 /**
  * Each entry:
  * pickAnim(s, step, ctx): an anim name of the manifest, or null to hide. s: fight snapshot; step: the timeline step
  *   running now (or null); ctx: { moving, held, anim } (held: this skill has grabbed the knight; anim: the one playing now).
- * entArt(e): sprite for a fight entity, or null to keep the greybox (e.g. a warning marker), or { hide: true }: { fx: sheet name,
- *   frame?: fixed frame instead of playing the anim, flipX, rot?: radians, endFx?: one-shot where it ends, tile?,
- *   reel?: { fx, x, y } = a strip stretched to the sprite from this point of the boss (from its feet, facing right) }.
+ * entArt(e): sprite for a fight entity, or null to keep the greybox (e.g. a warning marker): { fx: sheet name,
+ *   frame?: fixed frame instead of playing the anim, flipX, rot?: radians, endFx?: one-shot where it ends, tile? }.
  *   The art faces right.
- * events: { fight event: one-shot FX played at the boss's feet, or { fx, body: true }: thrown from its body at the knight }. phaseTints: light tint per phase (diegetic HP).
- * glint?: { x, y } from its feet, facing right: where the blade flashes on the 'glint' event.
+ * events: { fight event: one-shot FX played at the boss's feet }. phaseTints: light tint per phase (diegetic HP).
  */
-const ART = { beetle, horsefly, frog, firefly };
+const ART = { beetle, horsefly };
 
 export const BOSS_ART = Object.keys(ART);
 
@@ -29,14 +25,8 @@ export const pickAnim = (id, s, step, ctx = {}) => ART[id]?.pickAnim(s, step, { 
 /** FX sprite spec for entity e of boss `id`, or null when it has none (draw the greybox). */
 export const entArt = (id, e) => ART[id]?.entArt(e) ?? null;
 
-/** One-shot FX for a fight event: { fx, body? } or null (contract above). */
-export function eventFx(id, type) {
-  const fx = ART[id]?.events[type];
-  return typeof fx === 'string' ? { fx } : fx ?? null;
-}
-
-/** Where boss `id`'s blade glints, or undefined. */
-export const glintAt = id => ART[id]?.glint;
+/** One-shot FX for a fight event, or null (contract above). */
+export const eventFx = (id, type) => ART[id]?.events[type] ?? null;
 
 /** Tint of boss `id`'s art in this phase. */
 export const phaseTint = (id, phase) => ART[id]?.phaseTints[phase - 1] ?? 0xffffff;
@@ -67,17 +57,6 @@ const FX_ANIMS = {
   mud: { rate: 5, repeat: -1 },
   snorkel: { rate: 5, repeat: -1 },
   blood_drip: { rate: 9, repeat: 0 },
-  // frog
-  splash: { rate: 12, repeat: 0 },
-  sound: { rate: 12, repeat: -1 },
-  glob: { rate: 8, repeat: -1 },
-  puddle: { rate: 4, repeat: -1 },
-  // firefly
-  mote: { rate: 14, repeat: -1 },
-  lure: { rate: 2, repeat: -1 },
-  worm: { rate: 8, repeat: -1 },
-  worm_latched: { rate: 5, repeat: -1 },
-  lure_break: { rate: 5, repeat: 0 },
 };
 
 /** Phaser animation configs for a manifest's FX sheets, same shape as animConfigs. */

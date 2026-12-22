@@ -10,7 +10,7 @@ A 2D boss-fighting game for the browser, on a computer or a phone, in English or
 
 | Touch controls | Bosses, records and trophies |
 |---|---|
-| ![A slash lands on the Beetle Warlord, with the touch controls on screen](docs/images/phone.jpg) | ![The menu: six fights, three difficulties, the trophy you carry](docs/images/menu.jpg) |
+| ![A slash lands on the Beetle Warlord, with the touch controls on screen](docs/images/phone.jpg) | ![The menu: three fights, three difficulties, the trophy you carry](docs/images/menu.jpg) |
 
 ## How to play
 
@@ -33,10 +33,8 @@ The first fight teaches the moves.
 |---|---|---|
 | Beetle Warlord | a charge that gets its horn stuck in the wall | blocking costs half the guard |
 | Horsefly Butcher | a lance that makes you bleed, mud that slows you | a riposte heals 8 HP |
-| Frog Ronin | a dash 300 ms after the blade glints | the first stab after a pause does double |
-| Firefly Matriarch | darkness, and a lamp that flashes the next attack | survive one killing blow a fight |
 
-A fifth boss, the Wasp Shinobi, stays hidden until its art is done. With `?dev=1` in the address, key `O` starts it.
+More bosses are being redesigned.
 
 If flashing lights bother you, turn on **Reduce flashes** in the menu.
 

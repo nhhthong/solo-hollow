@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { newCombat, resolveHit, step, CONFIG, GUARD, PERFECT } from '../../src/logic.js';
+import { newCombat, resolveHit, GUARD, PERFECT } from '../../src/logic.js';
 import { createFight, tick } from '../../src/boss/fight.js';
 import beetle from '../../src/boss/defs/beetle.js';
 
@@ -43,10 +43,4 @@ describe('riposte in the fight', () => {
     expect(run(1)).toEqual({ lost: 20, power: [] });
     expect(run(3)).toEqual({ lost: 40, power: [{ type: 'powerHit', dmg: 30 }] });
   });
-});
-
-it('Paper Wings: an air jump works in the air only', () => {
-  const input = { left: false, right: false, jump: true, attack: false, block: false }, env = { onGround: false, vy: 200, animDone: false };
-  expect(step({ mode: 'fall', facing: 1 }, input, { ...env, airJump: true })).toMatchObject({ mode: 'jump', vy: CONFIG.airJumpVelocity });
-  expect(step({ mode: 'fall', facing: 1 }, input, env)).toMatchObject({ mode: 'fall', vy: null });
 });

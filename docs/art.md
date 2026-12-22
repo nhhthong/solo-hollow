@@ -1,6 +1,6 @@
 # Art pipeline
 
-Every image in the game is WebP, 6.9 MB in all. The page loads about 1 MB of it; each boss's share loads with its first fight. Knight sheets are saved at quality 85 (alpha 85); boss, FX and arena sheets at quality 75 (alpha 80). The scripts in `tools/` save with these settings and need Python with Pillow, numpy and scipy.
+Every image in the game is WebP, 4.3 MB in all. The page loads about 1 MB of it; each boss's share loads with its first fight. Knight sheets are saved at quality 85 (alpha 85); boss, FX and arena sheets at quality 75 (alpha 80). The scripts in `tools/` save with these settings and need Python with Pillow, numpy and scipy.
 
 ## Lights
 
@@ -16,8 +16,6 @@ Every image in the game is WebP, 6.9 MB in all. The page loads about 1 MB of it;
 | `tools/fx_sheets.py` | `fx_beetle_*.png` | `assets/bosses/beetle/fx_*.webp` |
 | `tools/horsefly_sheets.py` | `horsefly_idle_hover.png`, `horsefly_fly.png`, `full_sheet_v1.png`, `fx_*.png` | `assets/bosses/horsefly/` |
 | `tools/marsh_layers.py` | two folders: arena, sprites | `assets/bg/marsh_*.webp` |
-| `tools/frog_sheets.py` | `frog_*.png`, `fx_frog_*.png`, `shrine_*.png`, on a magenta screen | `assets/bosses/frog/`, `assets/bg/shrine_*.webp` |
-| `tools/firefly_sheets.py` | `firefly_*.png`, `fx_firefly_*.png`, `eerie_insectoid_cathedral_abyss_*.png`, on a magenta screen | `assets/bosses/firefly/`, `assets/bg/abyss_*.webp` |
 
 ## Knight
 
@@ -31,12 +29,8 @@ Frames are 260×300 (`assets/meta.json`), all at the same scale with the feet on
 |---|---|---|
 | Beetle | 460×420 | y=400 |
 | Horsefly | 372×320, long sheets wrap into a grid up to 4096 px wide | y=314 |
-| Frog | 416×488, below the feet is room for hanging from the ceiling | y=381 |
-| Firefly | 340×286, she flies: the line is the bottom of her hitbox, her legs hang below it | y=201 |
 
-The firefly's lamp is drawn dark. `fx_lamp.webp` holds its lit shape for every body frame, and `marks` in the manifest says where the lamp and the eyes are, so `src/boss/view/fireflyView.js` can light them.
-
-The dummy and boss 04 are still drawn as shapes. Prompts for their art: [ASSET-PROMPTS.md](../documents/bosses/ASSET-PROMPTS.md).
+The dummy is still drawn as shapes. Prompts for new art: [ASSET-PROMPTS.md](../documents/bosses/ASSET-PROMPTS.md).
 
 ## Parallax
 
@@ -51,4 +45,6 @@ The dummy and boss 04 are still drawn as shapes. Prompts for their art: [ASSET-P
 
 The room is 1800 px wide and flat. The back and mid layers are blurred in the files, and the vignette is painted into the frame layer once at start, so neither costs anything per frame. Fog, embers, bokeh and lantern glow are drawn live (`src/backdrop.js`).
 
-A boss can bring its own arena: `ARENA_LAYERS` swaps these layers during its fight. The horsefly's is the Drowned Marsh, the frog's the Rain Shrine, the firefly's the Abyss Cathedral.
+A boss can bring its own arena: `ARENA_LAYERS` swaps these layers during its fight. The horsefly's is the Drowned Marsh.
+
+For art on a magenta screen, `Folder` in `tools/sheet_key.py` cuts the sheets, FX and arena layers; `tools/frog_sheets.py` at commit `4b5b19d` shows how to call it.

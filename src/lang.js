@@ -13,7 +13,7 @@ const TEXT = {
     won: '{name} fell in {time}.', lost: '{name} had {pct}% left.', closest: 'Your closest try yet.',
     stats: 'Rank {rank}. Hits taken: {hits}. Perfect blocks: {perfects}.',
     newTime: 'New best time!', newRank: 'New best rank!', allDone: 'Every boss is down. Now take them on Hard.', trophy: 'You carry its trophy. {what}',
-    perfect: 'Perfect!', lamp: 'Last Lamp',
+    perfect: 'Perfect!',
     hMove: 'Move with ← →, jump with ↑', hMoveT: 'Push the stick to move, up to jump',
     hStab: 'Press J three times in a row: the third stab is a flurry', hStabT: 'Tap the spear three times in a row: the third stab is a flurry',
     hBlock: 'Raise the shield (K) just before the charge lands: a perfect block', hBlockT: 'Raise the leaf shield just before the charge lands: a perfect block',
@@ -37,7 +37,7 @@ const TEXT = {
     won: 'Hạ {name} sau {time}.', lost: '{name} còn {pct}% máu.', closest: 'Lần gần thắng nhất từ trước tới giờ.',
     stats: 'Hạng {rank}. Trúng đòn: {hits}. Đỡ hoàn hảo: {perfects}.',
     newTime: 'Kỷ lục thời gian mới!', newRank: 'Hạng cao nhất mới!', allDone: 'Đã hạ mọi boss. Giờ thử độ khó cao hơn.', trophy: 'Bạn mang theo chiến lợi phẩm. {what}',
-    perfect: 'Hoàn hảo!', lamp: 'Ngọn đèn cuối',
+    perfect: 'Hoàn hảo!',
     hMove: 'Di chuyển bằng ← →, nhảy bằng ↑', hMoveT: 'Đẩy cần để di chuyển, đẩy lên để nhảy',
     hStab: 'Nhấn J ba lần liền: nhát thứ ba là liên kích', hStabT: 'Chạm nút giáo ba lần liền: nhát thứ ba là liên kích',
     hBlock: 'Giơ khiên (K) ngay trước khi bị húc: đỡ hoàn hảo', hBlockT: 'Giơ khiên lá ngay trước khi bị húc: đỡ hoàn hảo',
@@ -50,30 +50,22 @@ const TEXT = {
   },
 };
 /** Vietnamese boss names; the English ones are in the defs. */
-const NAMES_VI = { dummy: 'Hình nộm rơm', beetle: 'Độc Giác Đại Tướng', horsefly: 'Mòng Đồ Tể', frog: 'Vũ Kiếm Lãng Khách', wasp: 'Ảnh Châm Nhẫn Giả', firefly: 'Huỳnh Mẫu Đèn Tàn' };
+const NAMES_VI = { dummy: 'Hình nộm rơm', beetle: 'Độc Giác Đại Tướng', horsefly: 'Mòng Đồ Tể' };
 const TROPHY_TEXT = {
   en: {
     beetle: ['Horn Guard', 'blocking costs half the guard'], horsefly: ['Blood Needle', 'a riposte heals 8 HP'],
-    frog: ["Ronin's Patience", 'wait 2 seconds and your next stab does double'], wasp: ['Paper Wings', 'jump again in the air'],
-    firefly: ['Last Lamp', 'once a fight, a killing blow leaves you 20 HP'],
   },
   vi: {
     beetle: ['Sừng Hộ Thủ', 'đỡ đòn chỉ tốn nửa thanh thủ'], horsefly: ['Kim Máu', 'phản đòn hồi 8 máu'],
-    frog: ['Kiên Nhẫn', 'chờ 2 giây, nhát kế tiếp mạnh gấp đôi'], wasp: ['Cánh Giấy', 'nhảy thêm một lần trên không'],
-    firefly: ['Ngọn Đèn Cuối', 'mỗi trận một lần, đòn chí mạng để lại 20 máu'],
   },
 };
 /** What to try against each boss, shown after a defeat. */
 const BOSS_TIPS = {
   en: {
     beetle: 'Stand near a wall and jump the charge: its horn gets stuck.', horsefly: 'Its mud slows you. Fight on dry floor.',
-    frog: 'Watch the blade glint. The dash comes a moment later.', wasp: 'Only the real wasp casts a shadow.',
-    firefly: 'Learn her flash codes, or turn on Reduce flashes for symbols.',
   },
   vi: {
     beetle: 'Đứng gần tường rồi nhảy qua cú húc: sừng nó sẽ kẹt.', horsefly: 'Bùn làm bạn chậm lại. Hãy đánh trên nền khô.',
-    frog: 'Để ý ánh lóe trên lưỡi kiếm. Cú lướt tới ngay sau đó.', wasp: 'Chỉ con ong thật mới có bóng.',
-    firefly: 'Học mã chớp sáng, hoặc bật Giảm nhấp nháy để thấy ký hiệu.',
   },
 };
 

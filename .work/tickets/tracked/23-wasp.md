@@ -6,3 +6,4 @@
 Proof: `npm test` 203 passed (wasp 19); 39 e2e pass.
 Decisions: D-27..D-30, N-8.
 Since: The wasp's steps and entity AIs are in `src/boss/mechanics/wasp.js`, the knight effects in `src/boss/view/knightFx.js` (D-45).
+Removed: code and art taken out of the game for a redesign (D-61); last version at 4b5b19d.

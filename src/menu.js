@@ -5,8 +5,7 @@ import { storeSave, recordWin, recordLoss, bestOf, triesOf, earnedTrophies, next
 import { Tutorial } from './tutorial.js';
 
 const $ = id => document.getElementById(id);
-const SHOWN = ROSTER.filter(r => !r.hidden);
-const ORDER = SHOWN.map(r => r.def.id).filter(id => id !== 'dummy');
+const ORDER = ROSTER.map(r => r.def.id).filter(id => id !== 'dummy');
 
 /** p: 0..1; the bar hides at 1. */
 export function showLoading(p) {
@@ -55,7 +54,7 @@ export function bindMenu(scene, { release, sound, save, store }) {
   });
 
   /* ---- menu ---- */
-  const rows = SHOWN.map(({ def }) => {
+  const rows = ROSTER.map(({ def }) => {
     const b = document.createElement('button');
     b.type = 'button'; b.dataset.boss = def.id;
     b.append(document.createElement('span'), document.createElement('small'));
@@ -95,7 +94,7 @@ export function bindMenu(scene, { release, sound, save, store }) {
   $('soundOn').onchange = e => { keep({ sound: e.target.checked }); sound.setOn(save.sound); };
   $('lang').onclick = () => { keep({ lang: LANGS[(LANGS.indexOf(getLang()) + 1) % LANGS.length] }); draw(); };
 
-  // Photosensitivity: flash codes become a steady lamp plus a symbol (boss 05).
+  // Photosensitivity: slashes and hits give off much less light (juice.js).
   const flashes = $('reduceFlashes');
   flashes.checked = (() => { try { return store.getItem('ak.reduceFlashes') === '1'; } catch { return false; } })();
   boss.reduceFlashes = flashes.checked;

@@ -164,8 +164,6 @@ describe('bleeding (D-7) and mud slow', () => {
     const a = applyStatus(pc(), bleed, 0), b = applyStatus(a, bleed, 1000);
     expect(b.dots.bleed).toEqual({ until: 5000, dps: 2 });
     expect(dotDamage({ ...b, god: true }, 2000, 16)).toBe(0);
-    const both = applyStatus(b, { kind: 'poison' }, 1000); // poison 3/s runs beside bleed 2/s
-    expect(dotDamage(both, 2000, 1000)).toBeCloseTo(5);
   });
   it('mud: run −35%, jump −20% — apex still clears an 80 px shockwave', () => {
     const slow = { speed: 0.65, jump: 0.8 };

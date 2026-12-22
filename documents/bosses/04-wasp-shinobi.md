@@ -1,5 +1,7 @@
 # Boss 04 — Ảnh Châm Nhẫn Giả (Wasp Shinobi)
 
+> **Bản thiết kế cũ.** Code và hình đã gỡ khỏi game để thiết kế lại (D-61); bản cuối ở commit `4b5b19d`.
+
 `id: wasp` · Độ phức tạp ★★★★ · Dạy: phân biệt thật/giả, quản lý trạng thái (đánh dấu, mù, ký sinh), phản ứng sau lưng
 
 ## 1. Khái niệm

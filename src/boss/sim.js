@@ -13,19 +13,10 @@ export const sign = v => (v > 0 ? 1 : v < 0 ? -1 : 0);
 export const minionCount = (f, tag) => f.ents.filter(e => e.minion && (!tag || e.tag === tag)).length;
 export const bossRect = b => ({ left: b.x - b.w / 2, right: b.x + b.w / 2, top: b.y - b.h, bottom: b.y });
 export const entRect = e => ({ left: e.x - e.w / 2, right: e.x + e.w / 2, top: e.y - e.h / 2, bottom: e.y + e.h / 2 });
-/** A tilted beam (seg = { x0, y0, x1, y1, w }) touches a rect: samples every 10 px against the rect grown by w/2. */
-export function segHitsRect(sg, r) {
-  const len = Math.hypot(sg.x1 - sg.x0, sg.y1 - sg.y0), n = Math.max(1, Math.ceil(len / 10)), m = sg.w / 2;
-  for (let i = 0; i <= n; i++) {
-    const x = sg.x0 + ((sg.x1 - sg.x0) * i) / n, y = sg.y0 + ((sg.y1 - sg.y0) * i) / n;
-    if (x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m) return true;
-  }
-  return false;
-}
 /** Still a warning: it neither moves nor hurts yet. */
 export const isWaiting = e => e.warn !== undefined && !e.armed;
 /** Entity e touches rect r. */
-export const touches = (e, r) => (e.seg ? segHitsRect(e.seg, r) : overlaps(entRect(e), r));
+export const touches = (e, r) => overlaps(entRect(e), r);
 /** x kept inside the arena for something w wide. */
 export const clampX = (f, x, w) => Math.max(f.arena.minX + w / 2, Math.min(f.arena.maxX - w / 2, x));
 /** Middle of the arena. */
@@ -94,7 +85,7 @@ export function endSkill(f, cancelled = false) {
   if (!f.run) return;
   for (const e of f.ents) if (e.attached || e.skillOnly) kill(f, e);
   const b = f.boss;
-  b.tele = null; b.code = null; b.pose = null; b.dmgMul = 1; b.vx = 0; b.hidden = false; b.kin = false; // a walker left mid-air falls
+  b.tele = null; b.pose = null; b.dmgMul = 1; b.vx = 0; b.hidden = false; b.kin = false; // a walker left mid-air falls
   b.flags.stunned = false; if (f.run.flag) b.flags[f.run.flag] = false; // a cut-short recover leaves no flag behind
   if (f.hold) releaseHold(f, null);
   f.run = null;
@@ -115,7 +106,6 @@ export function releaseHold(f, knock) {
 /** Send a hit to the knight through the scene's callback. Returns whether it landed. */
 export function hitPlayer(f, hit) {
   if (hit.status?.kind === 'bleed' && f.def.mods?.bleedMs) hit = { ...hit, status: { ...hit.status, ms: f.def.mods.bleedMs } };
-  if (!hit.status && hit.dmg > 0 && f.def.mods?.hitStatus) hit = { ...hit, status: f.def.mods.hitStatus }; // frog P4: poisoned blade
   const r = f.hitPlayerFn ? f.hitPlayerFn(hit) : true; // true or resolveHit's { applied, blocked }
   const landed = r === true || !!r?.applied;
   f.lastBlocked = landed && !!r?.blocked;
@@ -125,10 +115,10 @@ export function hitPlayer(f, hit) {
 }
 
 /** Damage the boss (spear or effects). Returns the damage dealt. */
-export function damageBoss(f, amount, { raw = false, quiet = false } = {}) {
+export function damageBoss(f, amount, { raw = false } = {}) {
   const b = f.boss;
   if (b.state === 'dead' || b.state === 'transform' || b.state === 'intro' || f.t < b.invulnUntil) {
-    if (!quiet) emit(f, 'bossImmune');
+    emit(f, 'bossImmune');
     return 0;
   }
   let dmg = raw ? amount : amount * b.dmgMul * (f.def.mods?.takenMul ?? 1);
@@ -140,11 +130,10 @@ export function damageBoss(f, amount, { raw = false, quiet = false } = {}) {
   if (dmg <= 0) return 0;
   const before = b.hp;
   b.hp = Math.max(0, b.hp - dmg);
-  if (!quiet) emit(f, 'bossHit', { dmg }); // quiet: a slow drain (firefly P4) doesn't flash the boss
+  emit(f, 'bossHit', { dmg });
   if (b.hp <= 0) {
     endSkill(f, true);
     b.state = 'dead';
-    if (f.light) f.light = { ...f.light, lamp: 0, eyes: false }; // the lamp goes out on the killing hit, not a frame later
     f.ents = f.ents.filter(e => e.persistent);
     emit(f, 'dead');
     return dmg;
@@ -165,29 +154,8 @@ function startStagger(f) {
   b.kin = false;
   b.until = f.t + f.def.stagger.ms;
   f.staggerDmg = 0;
-  if (f.def.swarm) { startSwarm(f); return; }
   if (b.air && !f.def.staggerHover) { b.vy = 0; if (f.def.flying) b.falling = true; } // flyers drop to the floor
   emit(f, 'stagger');
-}
-
-/** Wasp stagger: the body breaks into a swarm; only the red-edged bee (proxy) takes the spear for the boss. */
-function startSwarm(f) {
-  const b = f.boss, sw = f.def.swarm, life = f.def.stagger.ms;
-  b.hidden = true; b.kin = true; b.vx = 0; b.vy = 0;
-  const real = Math.floor(f.rng() * sw.n);
-  for (let i = 0; i < sw.n; i++) {
-    spawn(f, { kind: 'bee', tag: 'swarm', ai: 'swarm', harmless: true, hp: 1, proxy: i === real, w: sw.size ?? 44, h: sw.size ?? 44,
-      x: b.x, y: b.y - b.h / 2, life, data: {} });
-  }
-  emit(f, 'swarm');
-}
-
-/** The swarm gathers again where the real bee is. */
-export function endSwarm(f) {
-  const b = f.boss, a = f.arena, real = f.ents.find(e => e.proxy && !e.dead);
-  if (real) { b.x = clampX(f, real.x, b.w); b.y = Math.min(a.groundY, real.y + b.h / 2); }
-  for (const e of f.ents) if (e.tag === 'swarm') kill(f, e);
-  b.hidden = false; b.kin = false;
 }
 
 /** Heal the boss by a share of maxHp, capped per phase by def.healCapPerPhase. */
