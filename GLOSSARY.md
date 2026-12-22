@@ -5,7 +5,7 @@ Trận đấu 2D giữa Ant Knight (người chơi) và các boss trong một ar
 ## Trận boss
 
 **Arena**:
-Vùng chơi được của trận, từ x 200 đến 1560 trên sàn `groundY 595`, không có bục.
+Vùng chơi được của trận: cả phòng, từ x 0 đến 1800 trên sàn `groundY 595`, không có bục.
 _Avoid_: map, màn
 
 **Tường arena**:

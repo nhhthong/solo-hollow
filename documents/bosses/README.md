@@ -16,18 +16,18 @@ Thứ tự triển khai khuyến nghị = thứ tự bảng (mỗi boss tái dù
 
 ## 0. Ràng buộc từ repo hiện tại (đã đọc code)
 
-Thiết kế khớp với `src/logic.js` + `src/scene.js` hiện có:
+Thiết kế khớp với `src/logic.js` hiện có:
 
 | Thông số | Giá trị | Hệ quả thiết kế |
 |---|---|---|
-| Engine | Phaser `3.80.1`, JS ES modules, Arcade Physics | Không dùng Matter; hitbox = Arcade overlap |
-| Arena | Sàn phẳng, `groundY = 595`, chơi được x 200–1560 (**1360 px**), không platform | Không có né bằng leo bục; mọi chiêu phải né được trên sàn phẳng |
-| Nhảy | `jumpVelocity -1200`, `gravity 2400` → đỉnh **300 px**, thời gian bay **1.0 s**, đi ngang tối đa **340 px** | Vật cản mặt đất phải **cao ≤ 220 px** để nhảy qua có biên an toàn |
-| Chạy | `340 px/s` → băng arena ≈ **4.0 s** | Chiêu “dọn cả sàn” phải có khe hở hoặc nhảy qua |
+| Engine | Phaser `3.80.1`, JS ES modules, Arcade Physics | Không dùng Matter; hitbox boss là AABB thuần trong sim (D-15) |
+| Arena | Sàn phẳng, `groundY = 595`, chơi được cả phòng x 0–1800 (D-35), không platform | Không có né bằng leo bục; mọi chiêu phải né được trên sàn phẳng |
+| Nhảy | `jumpVelocity -1200`, `gravity 2400` → đỉnh **300 px**, thời gian bay **1.0 s**, đi ngang tối đa **~420 px** | Vật cản mặt đất phải **cao ≤ 220 px** để nhảy qua có biên an toàn |
+| Chạy | `420 px/s` → băng arena ≈ **4.1 s** | Chiêu “dọn cả sàn” phải có khe hở hoặc nhảy qua |
 | Hitbox người chơi | body 90×210 × scale 0.8 ≈ **72×168 px** | Khe hở an toàn tối thiểu 120 px ngang |
 | Máu người chơi | `maxHp 100` | Đòn boss 10–25 dmg ⇒ chết sau ~5–8 đòn = “khó” |
-| Đỡ | Giữ `K` → `blockHold` nhận 20% sát thương | Cần đòn **phá thủ (unblockable)** để không “rùa” cả trận |
-| Chưa có | Dash, double-jump, hitbox đòn chém của người chơi, enemy | Xem M0 bên dưới |
+| Đỡ | Giữ `K` → `blockHold` nhận 30% sát thương, mỗi đòn đỡ rút thanh guard, cạn thì vỡ khiên (D-38) | Cần đòn **phá thủ (unblockable)** để không “rùa” cả trận |
+| Chưa có | Dash, double-jump | Xem giả định bên dưới |
 
 **Giả định (chưa xác nhận):** người chơi **chưa có dash**. Mọi chiêu dưới đây né được bằng `chạy / nhảy / đỡ`. Nếu sau này thêm dash (HK có), giảm windup ~15% hoặc tăng tốc chiêu tương ứng — cột “Né” trong mỗi file ghi rõ.
 
@@ -86,7 +86,7 @@ Ngoài thanh máu, mỗi boss có 1 tín hiệu thân thể đổi theo pha (NKG
 Windup tối thiểu: đòn nhanh ≥ **350 ms**, đòn nặng/toàn màn hình ≥ **700 ms**. Không đòn nào được bỏ qua báo hiệu, kể cả P4.
 
 ### 1.6 Độ khó
-`DIFFICULTY = { normal: 0.85, hard: 1.0 (mặc định), radiant: 1.2 }` nhân vào: tốc độ projectile, sát thương; chia vào windup/recovery. Radiant: sát thương mỗi đòn boss **cố định 40** (thay cho hệ số 1.2 ở sát thương; đỡ vẫn còn 20% = 8), hệ số 1.2 chỉ áp cho tốc độ và windup/recovery (D-4).
+`DIFFICULTY = { normal: 0.85, hard: 1.0 (mặc định), radiant: 1.2 }` nhân vào: tốc độ projectile, sát thương; chia vào windup/recovery. Radiant: sát thương mỗi đòn boss **cố định 40** (thay cho hệ số 1.2 ở sát thương; đỡ vẫn còn 30% = 12), hệ số 1.2 chỉ áp cho tốc độ và windup/recovery (D-4).
 
 ---
 
@@ -107,23 +107,15 @@ Repo đang tách **logic thuần (không Phaser, test bằng Vitest)** khỏi **
 ```
 src/
   boss/
-    bossLogic.js        # THUẦN: phaseOf(hp), nextAttack(state, rng), mutations, stagger, timeline
-    rng.js              # mulberry32(seed)
-    defs/
-      beetle.js         # data-only: stats, skills, phases, mutations
-      horsefly.js
-      frog.js
-      wasp.js
-      firefly.js
-  scene/
-    BossActor.js        # Phaser: sprite/placeholder, chạy timeline, spawn hitbox
-    Hitbox.js           # Arcade overlap zone, pool, debug draw
-    Projectile.js       # Group có pool
-    placeholders.js     # sinh texture greybox theo asset key
-    devtools.js         # phím dev
-tests/unit/
-  bossLogic.test.js
-  bossDefs.test.js      # kiểm schema mọi def
+    bossLogic.js        # THUẦN: phaseOf(hp), pickSkill, applyMutation, stagger, độ khó, kiểm schema def
+    rng.js              # RNG có seed
+    sim.js              # THUẦN: những gì một cơ chế được làm với trận (spawn, hitPlayer, damageBoss…)
+    fight.js            # THUẦN: createFight, tick mỗi khung, snapshot
+    mechanics/          # THUẦN: bước timeline, hành vi thực thể, hiệu ứng nền; tự đăng ký vào registry.js
+    defs/               # data-only: chỉ số, skill, đột biến của từng boss
+    art/                # THUẦN: chọn sprite cho boss có art
+    view/               # Phaser: arena.js chạy trận; bossArt, greybox, bossHud, knightFx, fireflyView, devTools
+tests/unit/             # fight, bossLogic, registry (mọi tên trong def đã đăng ký), một file cho mỗi boss
 ```
 
 ### 2.0 Máy trạng thái boss
@@ -131,21 +123,18 @@ tests/unit/
 
 ### 2.1 Schema một skill (data-driven)
 ```js
-{
-  id: 'hornCharge',
-  range: 'any',
-  weight: { P1: 3, P2: 3, P3: 2, P4: 2 },
-  cooldownMs: 2500,
-  unblockable: false,
-  timeline: [                      // chạy tuần tự
-    { t: 'anim', key: 'charge_windup' },
-    { t: 'telegraph', kind: 'normal', ms: 600 },
-    { t: 'move', vx: 900, until: 'wall' },
-    { t: 'hitbox', shape: 'rect', w: 220, h: 170, ox: 60, oy: -85, dmg: 20, during: 'move' },
+hornCharge: {
+  range: 'any', weight: W(3, 3, 4, 3), cooldownMs: 2500, // trọng số P1–P4
+  timeline: [                      // chạy tuần tự; t = tên bước đã đăng ký trong mechanics/
+    { t: 'face' },
+    { t: 'telegraph', kind: 'normal', ms: 650, track: true },
+    { t: 'dash', speed: 950, until: 'wall', hit: { w: 200, h: 160, ox: 0, dmg: 20 } },
     { t: 'recover', ms: 900 },
   ],
 }
 ```
+(Ví dụ rút gọn; số thật ở `src/boss/defs/beetle.js`.)
+
 Đột biến:
 ```js
 mutations: {
@@ -157,23 +146,24 @@ mutations: {
 `bossLogic.applyMutation(def, threshold)` trả về **def mới** (immutable) ⇒ dễ unit test.
 
 ### 2.2 Asset key ổn định (để thay asset sau không phải sửa code)
-- Texture: `boss.<id>` (spritesheet hoặc atlas), animation: `boss.<id>.<anim>`.
+- Texture: `boss.<id>.<sheet>` (FX: `boss.<id>.fx_<tên>`), animation: `boss.<id>.<anim>`.
 - Mỗi boss liệt kê danh sách anim trong mục **“Asset list”** của file boss. Code **chỉ** tham chiếu các key đó.
-- Greybox: `placeholders.js` sinh texture cùng key bằng `make.graphics().generateTexture()` (repo đã dùng cách này cho `fog`, `soft`) — mỗi anim = 1 frame hình khối màu + chữ tên anim.
-- Khi có asset thật: thêm file vào `assets/bosses/<id>/` + `manifest.json`; loader ưu tiên file thật, thiếu thì fallback placeholder.
+- Greybox: `view/greybox.js` vẽ hình khối bằng Graphics, thân boss chọn theo `def.look.body`.
+- Khi có asset thật: thêm file vào `assets/bosses/<id>/` + `manifest.json`; một file trong `src/boss/art/` chọn anim; thiếu art thì tự vẽ greybox.
 
 ### 2.3 Dev tools (bắt buộc ở skeleton)
 | Phím | Tác dụng |
 |---|---|
+| `T` | Spawn hình nộm luyện tập (D-18) |
 | `Y U I O P` | Spawn boss 1–5 (tránh F-key: F5 reload trình duyệt) |
 | `1`–`4` | Nhảy thẳng tới pha P1–P4 (set HP boss) |
 | `Shift+1..7` | Ép boss dùng skill thứ n (S1–S7) |
 | `G` | God mode người chơi |
-| `H` | Bật/tắt vẽ hitbox + tên state + timeline |
-| `[` / `]` | Time scale 0.25× / 1× |
-| `R` | Reset trận, cùng seed |
+| `H` | Bật/tắt vẽ hitbox |
+| `[` / `]` | Time scale chia đôi / gấp đôi (0.25×–2×) |
+| `R` | Reset trận, seed mới |
 
-Chỉ bật khi URL có `?dev=1`; mọi phím dev gọi `addCapture` để không kích hoạt hành vi trình duyệt. `window.__boss` expose `snapshot()` (giống `scene.snapshot()` hiện có) cho Playwright.
+Chỉ bật khi URL có `?dev=1`. `window.__boss` expose `snapshot()` (giống `scene.snapshot()` hiện có) cho Playwright.
 
 ---
 
@@ -182,12 +172,12 @@ Chỉ bật khi URL có `?dev=1`; mọi phím dev gọi `addCapture` để khôn
 > Dán nguyên mục này vào ticket/prompt cho agent. Repo dùng workflow `empowerment`, PR vào `main`, Conventional Commits, skill `/plan-tickets` → `/implement-ticket`.
 
 ### M0 — Nền tảng chiến đấu (bắt buộc trước mọi boss)
-1. Hitbox đòn chém người chơi (`J`): overlap zone trước mặt ~110×90 px, active 80 ms giữa animation `attack`, 1 lần trúng/1 đòn/1 mục tiêu.
+1. Hitbox đòn chém người chơi (`J`): hitbox trước mặt 110×90 px, active 87–145 ms của animation `attack` (D-44), 1 lần trúng/1 đòn/1 mục tiêu.
 2. Knockback + i-frames người chơi khi trúng đòn: 900 ms bất tử, nhấp nháy. Trùng nhiều hitbox cùng frame ⇒ chỉ đòn đầu tính (D-10).
 2b. Trạng thái **bị khống chế** (`hurt` trong `logic.step`): khóa điều khiển N ms + vận tốc ép; dùng cho bị hất (S2 beetle), bị đẩy (S5), bị kẹp/ném (grab). Nhịp sát thương của grab bỏ qua i-frames; i-frames bắt đầu khi được thả (D-5, D-6).
 2c. Đấu boss dùng cả phòng (x 0–1800), camera vẫn theo hiệp sĩ; boss ra khỏi khung hình thì có mũi tên ở mép màn hình chỉ chỗ boss (D-35, thay D-3/D-13).
 3. `src/boss/bossLogic.js` + `rng.js` + test: `phaseOf`, chọn đòn có trọng số + cooldown + chống lặp, đột biến 1 lần/ngưỡng, stagger.
-4. `BossActor` chạy `timeline` từ def; `Hitbox` pool; `placeholders.js`; `devtools.js`.
+4. `fight.js` chạy `timeline` từ def; `view/arena.js` vẽ; `view/greybox.js`; `view/devTools.js`.
 5. HUD thanh máu boss (đáy màn hình) có vạch 75/50/25.
 6. Boss giả `dummy` (1 skill: lao ngang) để chứng minh khung chạy.
 
@@ -208,7 +198,7 @@ Chỉ bật khi URL có `?dev=1`; mọi phím dev gọi `addCapture` để khôn
 ### M3 — Asset
 - Thả sprite/atlas vào `assets/bosses/<id>/` theo **Asset list**; giữ nguyên key; thêm test kiểu `tests/unit/assets.test.js` (kích thước khung, baseline chân).
 - Aseprite: đặt **tên tag = tên anim** (`idle`, `charge_windup`…), export JSON với Item Filename `{frame}` + tick Tags; load `this.load.aseprite('boss.beetle', png, json)` rồi `this.anims.createFromAseprite('boss.beetle')`. Tag không mang `repeat` ⇒ truyền khi `play()`.
-- Placeholder chỉ sinh khi `!this.textures.exists(key)` ⇒ có ảnh thật là tự thay.
+- Greybox chỉ vẽ khi boss chưa có art ⇒ có ảnh thật là tự thay.
 - Không đổi timing khi gắn asset: nếu animation dài/ngắn hơn timeline ⇒ chỉnh `frameRate`, **không** chỉnh windup.
 
 ### M4 — Juice & âm thanh
