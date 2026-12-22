@@ -30,6 +30,31 @@ test.describe('boss fight (M0)', () => {
     await until(page, s => s.boss.state === 'skill' && s.boss.tele === 'normal');
   });
 
+  test('the menu pauses the game and closes without starting a fight', async ({ page }) => {
+    const paused = () => page.evaluate(() => window.__ak.scene.scene.isPaused());
+    await page.click('#bossBtn');
+    await expect(page.locator('#panel')).toBeVisible();
+    await expect.poll(paused).toBe(true);
+    await page.click('#closePanel');
+    await expect(page.locator('#panel')).toBeHidden();
+    await expect.poll(paused).toBe(false);
+    expect((await state(page)).boss).toBeFalsy();
+  });
+
+  test("a boss's art loads when its first fight starts, not with the page", async ({ page }) => {
+    const has = () => page.evaluate(() => ['boss.beetle.idle', 'boss.horsefly.fly', 'marsh_back'].map(k => window.__ak.game.textures.exists(k)));
+    expect(await has()).toEqual([false, false, false]);
+    await page.click('#bossBtn');
+    await page.click('[data-boss=horsefly]');
+    await until(page, s => s.boss && s.boss.id === 'horsefly');
+    expect(await has()).toEqual([false, true, true]);
+    await expect(page.locator('#loading')).toBeHidden();
+    // Changing to a boss that still has to load ends the old fight first; the last pick wins.
+    const during = await page.evaluate(() => { window.__boss.start('beetle'); const old = window.__ak.state().boss; window.__boss.start('dummy'); return old; });
+    expect(during).toBeFalsy();
+    await until(page, s => s.boss && s.boss.id === 'dummy');
+  });
+
   test('in a fight the knight still reaches both room edges; a boss out of view gets an edge arrow', async ({ page }) => {
     await startDummy(page);
     await park(page, 2000); // boss idle, out of the way
@@ -70,7 +95,7 @@ test.describe('boss fight (M0)', () => {
     expect((await boss(page)).hp).toBe(hp0 - 10);
     await page.evaluate(() => window.__boss.arena().hurt(999));
     await expect(page.locator('#result')).toBeVisible({ timeout: 30000 });
-    await expect(page.locator('#resTitle')).toHaveText('Chiến thắng');
+    await expect(page.locator('#resTitle')).toHaveText('Victory');
     await page.click('#retry');
     await expect(page.locator('#result')).toBeHidden();
     expect(await boss(page)).toMatchObject({ hp: 120, state: 'intro', done: [] });
@@ -98,7 +123,7 @@ test.describe('boss fight (M0)', () => {
     await startDummy(page);
     await page.evaluate(() => window.__ak.scene.knight.hit({ dmg: 999, sourceX: 0 }));
     await expect(page.locator('#result')).toBeVisible({ timeout: 30000 });
-    await expect(page.locator('#resTitle')).toHaveText('Bại trận');
+    await expect(page.locator('#resTitle')).toHaveText('Defeat');
     await page.click('#leave');
     const s = await state(page);
     expect(s.boss).toBeNull();
@@ -136,7 +161,7 @@ test.describe('boss 01 beetle', () => {
 
   test('is in the Boss menu and opens with the stomp', async ({ page }) => {
     await page.click('#bossBtn');
-    await expect(page.locator('[data-boss=beetle]')).toHaveText('Độc Giác Đại Tướng');
+    await expect(page.locator('[data-boss=beetle]')).toHaveText('Beetle Warlord');
     await page.click('[data-boss=beetle]');
     await until(page, s => s.boss && s.boss.id === 'beetle' && s.boss.maxHp === 700);
     await until(page, s => s.boss.skill === 'stomp', null, 30000);
@@ -204,7 +229,7 @@ test.describe('boss 02 horsefly', () => {
 
   test('is in the Boss menu, hovers and opens with the hammer slam', async ({ page }) => {
     await page.click('#bossBtn');
-    await expect(page.locator('[data-boss=horsefly]')).toHaveText('Mòng Đồ Tể');
+    await expect(page.locator('[data-boss=horsefly]')).toHaveText('Horsefly Butcher');
     await page.click('[data-boss=horsefly]');
     await until(page, s => s.boss && s.boss.id === 'horsefly' && s.boss.maxHp === 600 && s.boss.y === 330);
     await until(page, s => s.boss.skill === 'hammerSlam', null, 30000);
@@ -230,6 +255,8 @@ test.describe('boss 02 horsefly', () => {
   });
 
   test('hovering, flying and unarmed sheets draw the boss at one size (I-9)', async ({ page }) => {
+    await page.keyboard.press('u'); // its art loads with the fight
+    await until(page, s => s.boss && s.boss.id === 'horsefly');
     // Largest pale skull over each sheet's frames (frames where the scarf hides part of it don't count).
     const head = await page.evaluate(() => Object.fromEntries(['idle_hover', 'fly', 'unarmed_hover'].map(n => {
       const tex = window.__ak.scene.textures.get(`boss.horsefly.${n}`), img = tex.getSourceImage();
@@ -295,7 +322,7 @@ test.describe('boss 03 frog', () => {
 
   test('is in the Boss menu and opens with the still stance', async ({ page }) => {
     await page.click('#bossBtn');
-    await expect(page.locator('[data-boss=frog]')).toHaveText('Vũ Kiếm Lãng Khách');
+    await expect(page.locator('[data-boss=frog]')).toHaveText('Frog Ronin');
     await page.click('[data-boss=frog]');
     await until(page, s => s.boss && s.boss.id === 'frog' && s.boss.maxHp === 650);
     await until(page, s => s.boss.skill === 'stillStance' && s.boss.tele === 'counter', null, 30000);
@@ -328,7 +355,7 @@ test.describe('boss 04 wasp', () => {
 
   test('is in the Boss menu, hovers and opens with the needle fan', async ({ page }) => {
     await page.click('#bossBtn');
-    await expect(page.locator('[data-boss=wasp]')).toHaveText('Ảnh Châm Nhẫn Giả');
+    await expect(page.locator('[data-boss=wasp]')).toHaveText('Wasp Shinobi');
     await page.click('[data-boss=wasp]');
     await until(page, s => s.boss && s.boss.id === 'wasp' && s.boss.maxHp === 550);
     await until(page, s => s.boss.ents.some(e => e.kind === 'needle'), null, 30000);
@@ -362,7 +389,7 @@ test.describe('boss 05 firefly', () => {
 
   test('is in the Boss menu, dims the arena and opens with the cold beams', async ({ page }) => {
     await page.click('#bossBtn');
-    await expect(page.locator('[data-boss=firefly]')).toHaveText('Huỳnh Mẫu Đèn Tàn');
+    await expect(page.locator('[data-boss=firefly]')).toHaveText('Firefly Matriarch');
     await page.click('#reduceFlashes');
     expect(await page.evaluate(() => [window.__boss.arena().reduceFlashes, localStorage.getItem('ak.reduceFlashes')]))
       .toEqual([true, '1']);

@@ -1,95 +1,85 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ant Knight</title>
-<meta name="claude:search" content="A small 2D side-view platformer built with Phaser 3. The player moves an ant knight with a leaf shield and a needle spear, attacks and holds a shield block. Gothic ruins at dusk with multi-layer parallax (misty cathedral background, ruined arches midground, stone bridge floor, fixed foreground frame with banners and lanterns), depth-of-field blur, drifting fog, wind-blown embers and bokeh, a coral health bar with ancient rune engravings, keyboard controls and a mobile virtual gamepad (analog stick plus action buttons).">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:dark;--bg:#0b0a14;--ink:#ece6f5;--acc:#c23b4e;--key:#251f38}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Fredoka,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:16px}
-h1{font-size:clamp(28px,5vw,44px);line-height:1.05;margin:4px 0 6px;font-weight:700}
-p{margin:0 0 12px;opacity:.85;text-align:center}
-kbd{background:var(--key);border-radius:6px;padding:1px 7px;font:inherit;font-size:14px}
-#stage{position:relative;width:100%;max-width:1280px}
-#game{width:100%;aspect-ratio:2/1;border-radius:14px;overflow:hidden;border:1px solid #2a2440;background:#14112a}
-#game canvas{display:block}
-#pad{display:none;margin-top:14px;justify-content:space-between;align-items:flex-end;user-select:none;-webkit-user-select:none;touch-action:none;pointer-events:none}
-#pad>*{pointer-events:auto}
-#stick{position:relative;width:140px;height:140px;border-radius:50%;touch-action:none;
-  background:radial-gradient(circle,#ff7f5014 0 38%,#1b1426cc 39% 100%);
-  border:2px solid #c79a6380;box-shadow:inset 0 0 22px #000a,0 4px 18px #0008}
-#stick::before{content:"";position:absolute;inset:16px;border-radius:50%;border:1px dashed #c79a6355}
-#knob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;
-  background:radial-gradient(circle at 38% 32%,#ffb399,#ff7f50 55%,#a63a22);box-shadow:0 3px 12px #000a,0 0 18px #ff7f5066;
-  border:2px solid #ffd2bd;transition:transform .08s ease-out;pointer-events:none}
-#stick.on #knob{transition:none}
-#btns{position:relative;width:200px;height:170px}
-#btns button{position:absolute;border-radius:50%;border:2px solid #c79a6399;color:#fff4ea;touch-action:none;
-  font:700 14px Fredoka,sans-serif;letter-spacing:.02em;background:radial-gradient(circle at 40% 30%,#3b2f50,#1a1326);
-  box-shadow:0 4px 14px #000a,inset 0 0 10px #0008;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
-#btns button svg{width:26px;height:26px;fill:currentColor}
-#btns button.on{filter:brightness(1.5);transform:scale(.94)}
-#bJ{right:0;bottom:30px;width:84px;height:84px;background:radial-gradient(circle at 40% 30%,#ffa27e,#ff7f50 50%,#9e3520)!important;border-color:#ffd2bd!important}
-#bU{right:92px;bottom:0;width:66px;height:66px}
-#bK{right:72px;bottom:96px;width:62px;height:62px}
-#ui{position:absolute;inset:0;pointer-events:none;font-family:Fredoka,system-ui,sans-serif}
-#ui button,#ui select{pointer-events:auto;font:600 15px Fredoka,sans-serif;color:#fff4ea;background:#1b1426e6;border:1px solid #c79a6399;border-radius:10px;padding:6px 14px;cursor:pointer}
-#ui button:hover{border-color:#ffd2bd}
-#bossBtn{position:absolute;top:12px;right:12px}
-#panel,#result{position:absolute;pointer-events:auto;background:#120c1cf0;border:1px solid #c79a63aa;border-radius:14px;padding:14px 18px;box-shadow:0 10px 40px #000c}
-#panel{top:56px;right:12px;width:min(280px,80%);display:flex;flex-direction:column;gap:8px}
-#panel h2,#result h2{margin:0 0 4px;font-size:20px}
-#bossList{display:flex;flex-direction:column;gap:6px}
-#panel label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15px}
-#result{left:50%;top:40%;transform:translate(-50%,-50%);text-align:center;min-width:260px}
-#result p{margin:0 0 12px}
-#result div{display:flex;gap:10px;justify-content:center}
-#ui [hidden]{display:none!important}
-#rotate{display:none;font-size:14px;margin-top:12px}
-@media (pointer:coarse){#pad{display:flex}}
-@media (pointer:coarse) and (orientation:portrait){#rotate{display:block}}
-@media (pointer:coarse) and (orientation:landscape){
-  body{padding:0;justify-content:center;min-height:100dvh;overflow:hidden}
-  h1,body>p{display:none}
-  #stage{width:min(100vw,200dvh);max-width:none}
-  #game{border:0;border-radius:0}
-  #pad{position:absolute;inset:auto 0 0 0;margin:0;padding:0 max(18px,env(safe-area-inset-right)) 14px max(18px,env(safe-area-inset-left))}
-  #stick{width:clamp(110px,30dvh,150px);height:clamp(110px,30dvh,150px);opacity:.85}
-  #btns{transform-origin:right bottom;opacity:.9}
-}
-@media (pointer:coarse) and (orientation:landscape) and (max-height:430px){#btns{transform:scale(.78)}}
-</style>
+<meta name="description" content="A 2D boss-fighting game in your browser. Small knight, giant bugs: block on the beat, strike back, and carry what you beat.">
+<meta name="theme-color" content="#0b0a14">
+<meta property="og:title" content="Ant Knight">
+<meta property="og:description" content="Small knight. Giant bugs. Carry what you beat. Play in your browser.">
+<meta property="og:image" content="https://nhhthong.github.io/solo-hollow/docs/images/fight.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="src/style.css">
 </head>
 <body>
 <h1>Ant Knight</h1>
-<p><kbd>←</kbd><kbd>→</kbd> di chuyển · <kbd>↑</kbd>/<kbd>Space</kbd> nhảy · <kbd>J</kbd> đâm · giữ <kbd>K</kbd> để đỡ khiên · nút <b>Boss</b> để vào trận</p>
 <div id="stage">
-  <div id="game"></div>
-  <div id="ui">
-    <button id="bossBtn" aria-expanded="false">Boss</button>
-    <div id="panel" hidden>
-      <h2>Chọn boss</h2>
-      <div id="bossList"></div>
-      <label>Độ khó <select id="diff"><option value="normal">Thường</option><option value="hard" selected>Khó</option><option value="radiant">Rực rỡ</option></select></label>
-      <label>Giảm nhấp nháy <input type="checkbox" id="reduceFlashes"></label>
-      <button id="leaveFight" hidden>Rời trận</button>
+  <div id="view">
+    <div id="game"></div>
+    <div id="ui">
+      <div id="title" hidden>
+        <strong>Ant Knight</strong>
+        <p data-t="tagline"></p>
+        <button id="play" class="act main"></button>
+      </div>
+      <p id="hint" role="status" hidden></p>
+      <div id="bar">
+        <button id="fsBtn" class="hudBtn" data-label="fullscreen" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+        <button id="bossBtn" class="hudBtn" aria-haspopup="dialog" data-t="bosses"></button>
+      </div>
+      <div id="loading" role="status"><p data-t="loading"></p><div id="loadBar"><i></i></div></div>
     </div>
-    <div id="result" hidden role="dialog"><h2 id="resTitle"></h2><p id="resSub"></p><div><button id="retry">Đấu lại</button><button id="leave">Thoát</button></div></div>
   </div>
+  <p id="rotate"><svg viewBox="0 0 24 24"><path d="M8 3h8v18H8zM3 9v6M21 9v6"/></svg><span data-t="rotate"></span></p>
   <div id="pad">
-    <div id="stick" aria-label="Cần điều khiển"><div id="knob"></div></div>
+    <div id="stick" data-label="stick">
+      <svg viewBox="0 0 100 100"><path class="u" d="M42 15l8-8 8 8"/><path class="l" d="M15 42l-8 8 8 8"/><path class="r" d="M85 42l8 8-8 8"/></svg>
+      <div id="knob"></div>
+    </div>
     <div id="btns">
-      <button id="bK" aria-label="Khiên"><svg viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/></svg></button>
-      <button id="bU" aria-label="Nhảy"><svg viewBox="0 0 24 24"><path d="M12 4 4 14h5v6h6v-6h5z"/></svg></button>
-      <button id="bJ" aria-label="Đâm"><svg viewBox="0 0 24 24"><path d="M20.5 2 9 13.5 10.5 15 22 3.5V2zM8 14l-3 3-2-1-1 1 3 3-1 1 1 1 1-1 3 3 1-1-1-2 3-3z"/></svg></button>
+      <button id="bK" data-label="shield"><svg viewBox="0 0 24 24"><path d="M12 2.5C7 5 4.5 8.5 4.5 12.5c0 4 3 7.2 7.5 9 4.5-1.8 7.5-5 7.5-9C19.5 8.5 17 5 12 2.5zM12 6v12M12 11 8.5 8.8M12 11l3.5-2.2M12 15.5l-3.5-2.2M12 15.5l3.5-2.2"/></svg></button>
+      <button id="bU" data-label="jump"><svg viewBox="0 0 24 24"><path d="M5 12.5 12 5.5l7 7M5 18.5l7-7 7 7"/></svg></button>
+      <button id="bJ" data-label="spear"><svg viewBox="0 0 24 24"><path d="M3.5 20.5 14 10M12 7.5l4.5 4.5L21 3zM6 15l3 3"/></svg></button>
     </div>
   </div>
 </div>
-<p id="rotate">Xoay ngang điện thoại để chơi toàn màn hình.</p>
+<p id="keys"><span><kbd>←</kbd><kbd>→</kbd> <i data-t="kMove"></i></span><span><kbd>↑</kbd> <i data-t="or"></i> <kbd>Space</kbd> <i data-t="kJump"></i></span><span><kbd>J</kbd> <i data-t="kStab"></i></span><span><kbd>K</kbd> <i data-t="kBlock"></i></span></p>
+
+<dialog id="panel" aria-labelledby="panelTitle">
+  <form class="scroll" id="options" method="dialog">
+    <header><h2 id="panelTitle" data-t="choose"></h2><button type="button" id="closePanel" data-t="close"></button></header>
+    <div id="bossList"></div>
+    <div id="settings">
+      <fieldset data-label="difficulty">
+        <label><input type="radio" name="diff" value="normal"><span data-t="normal"></span></label>
+        <label><input type="radio" name="diff" value="hard"><span data-t="hard"></span></label>
+        <label><input type="radio" name="diff" value="radiant"><span data-t="radiant"></span></label>
+      </fieldset>
+      <p id="noTrophy" data-t="noTrophy"></p>
+      <label id="carryRow"><span data-t="carry"></span><select id="carry"></select></label>
+      <label class="switch"><span data-t="sound"></span><input type="checkbox" id="soundOn" role="switch"></label>
+      <label class="switch"><span data-t="calmFlashes"></span><input type="checkbox" id="reduceFlashes" role="switch"></label>
+      <div class="row"><button type="button" id="lang" class="act" data-t="otherLang"></button><button type="button" id="leaveFight" class="act" data-t="leaveFight" hidden></button></div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="result" aria-labelledby="resTitle">
+  <div class="scroll">
+    <h2 id="resTitle"></h2><p id="resSub"></p><p id="resStats"></p><p id="resNote"></p>
+    <div class="row"><button id="next" class="act main"></button><button id="retry" class="act"></button><button id="leave" class="act" data-t="leave"></button></div>
+  </div>
+</dialog>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
+<script>window.Phaser || document.write('<script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"><\/script>')</script>
+<script>window.Phaser || (document.getElementById('loading').outerHTML = '<div id="loading" class="on"><p>The game engine did not load. Check your connection.</p><button class="act" onclick="location.reload()">Reload</button></div>')</script>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

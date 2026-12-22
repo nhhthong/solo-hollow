@@ -10,6 +10,7 @@ export const CONFIG = Object.freeze({
   runSpeed: 420,
   attackMoveSpeed: 90,
   jumpVelocity: -1200,
+  airJumpVelocity: -960,
   scale: 0.8,
   frame: { width: 260, height: 300, baseline: 280 },
   body: { width: 90, height: 210, offsetX: 85, offsetY: 70 },
@@ -125,6 +126,7 @@ function baseStep(prev, input, env) {
 
   const vx = dir * CONFIG.runSpeed;
   if (input.jump && onGround) return { mode: 'jump', facing, vx, vy: CONFIG.jumpVelocity };
+  if (env.airJump) return { mode: 'jump', facing, vx, vy: CONFIG.airJumpVelocity }; // Paper Wings (trophies.js)
   if (!onGround) return { mode: env.vy > 0 ? 'fall' : 'jump', facing, vx, vy: null };
   // Landing pose after a fall; any move cancels it.
   if (!dir && (prev.mode === 'fall' || (prev.mode === 'land' && !animDone))) return { mode: 'land', facing, vx: 0, vy: null };
@@ -238,9 +240,16 @@ export const GUARD = Object.freeze({
   stunMs: 600,                  // dazed after the knockback
 });
 
+/**
+ * Perfect block (D-49): a blockable hit (not a grab) that lands while the shield is still going up (blockIn, 222 ms) does nothing,
+ * gives guard back, and makes the next stab a riposte. Raising the shield again within restMs is an ordinary block, so
+ * tapping K all the time doesn't work.
+ */
+export const PERFECT = Object.freeze({ restMs: 700, guard: 30, riposteMs: 2000, power: 3 });
+
 /** Fresh combat state of the knight. */
 export const newCombat = () => ({ hp: CONFIG.maxHp, iUntil: 0, hurtUntil: 0, hurt: null, god: false, dots: {}, fx: {},
-  guard: GUARD.max, guardAt: -1e9, guardBroken: false, stunUntil: 0 });
+  guard: GUARD.max, guardAt: -1e9, guardBroken: false, stunUntil: 0, riposteUntil: 0 });
 
 /** Refill the guard over dtMs (broken: faster, and blocking comes back once full). */
 export function guardStep(pc, now, dtMs) {
@@ -289,23 +298,29 @@ export function knightSlow(mud, fx) {
 
 /**
  * Apply one boss hit to the knight. pc: newCombat() + { x, facing, mode }.
+ * pc.perfect: the shield went up just now (PERFECT); pc.guardCost: share of the guard a blocked hit drains (default 1).
  * hit: { dmg, sourceX, unblockable, knock: { dist, vy, ms }, ignoreIframes, noIframes }
  * A shield (blockHold) only stops blockable hits coming from the side the knight faces,
  * and each one drains the guard; the hit that empties it breaks the guard (guardBreak).
- * Returns { pc, applied, blocked, guardBreak, dmg }.
+ * Returns { pc, applied, blocked, perfect, guardBreak, dmg }.
  */
 export function resolveHit(pc, hit, now) {
-  if (pc.hp <= 0 || (!hit.ignoreIframes && now < pc.iUntil)) return { pc, applied: false, blocked: false, guardBreak: false, dmg: 0 };
+  if (pc.hp <= 0 || (!hit.ignoreIframes && now < pc.iUntil)) return { pc, applied: false, blocked: false, perfect: false, guardBreak: false, dmg: 0 };
   const side = Math.sign(hit.sourceX - pc.x);
-  const blocked = pc.mode === 'blockHold' && !pc.guardBroken && !hit.unblockable && (side === 0 || side === pc.facing);
-  const dmg = pc.god ? 0 : (blocked ? hit.dmg * CONFIG.blockDamageFactor : hit.dmg);
+  const perfect = pc.mode === 'blockIn' && !!pc.perfect && !hit.grabs;
+  const blocked = (pc.mode === 'blockHold' || perfect) && !pc.guardBroken && !hit.unblockable && (side === 0 || side === pc.facing);
+  const dmg = pc.god || (blocked && perfect) ? 0 : (blocked ? hit.dmg * CONFIG.blockDamageFactor : hit.dmg);
   let next = { ...pc, hp: applyDamage(pc.hp, dmg, 'hit') };
   if (hit.status && !blocked) next = applyStatus(next, hit.status, now);
   if (blocked && hit.clears && next.fx?.[hit.clears]) next = { ...next, fx: { ...next.fx, [hit.clears]: 0 } }; // wasp: block a needle to lose the mark
   if (!hit.noIframes) next.iUntil = now + COMBAT.iframesMs;
+  if (blocked && perfect) { // the shield doesn't give an inch: no knockback, no drain
+    next = { ...next, guard: Math.min(GUARD.max, (pc.guard ?? GUARD.max) + PERFECT.guard), guardAt: now, riposteUntil: now + PERFECT.riposteMs };
+    return { pc: next, applied: true, blocked, perfect, guardBreak: false, dmg };
+  }
   let guardBreak = false;
   if (blocked) {
-    const guard = (pc.guard ?? GUARD.max) - GUARD.cost(hit.dmg ?? 0);
+    const guard = (pc.guard ?? GUARD.max) - GUARD.cost(hit.dmg ?? 0) * (pc.guardCost ?? 1);
     guardBreak = guard <= 0;
     next = { ...next, guard: Math.max(0, guard), guardAt: now, guardBroken: guardBreak };
   }
@@ -322,5 +337,5 @@ export function resolveHit(pc, hit, now) {
     next.hurt = { vx: dir * (hit.knock.dist * k) / (ms / 1000), vy: blocked ? null : (hit.knock.vy ?? null) };
     next.hurtUntil = now + ms;
   }
-  return { pc: next, applied: true, blocked, guardBreak, dmg };
+  return { pc: next, applied: true, blocked, perfect: false, guardBreak, dmg };
 }

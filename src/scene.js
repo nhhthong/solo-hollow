@@ -4,6 +4,9 @@ import { Backdrop } from './backdrop.js';
 import { Knight } from './knight.js';
 import { KnightHud } from './hud.js';
 import { KnightInput } from './input.js';
+import { Juice } from './juice.js';
+import { Lights } from './fx.js';
+import { Sound } from './sound.js';
 import { BossArt } from './boss/view/bossArt.js';
 import { BossArena } from './boss/view/arena.js';
 
@@ -18,7 +21,10 @@ export class MainScene extends Phaser.Scene {
   }
 
   preload() {
+    this.load.on('progress', p => this.opts.onProgress?.(p)); // also while a boss's art loads (arena.js)
+    this.load.on('complete', () => this.opts.onProgress?.(1));
     Knight.preload(this);
+    Lights.preload(this);
     Backdrop.preload(this);
     BossArt.preload(this);
   }
@@ -43,6 +49,7 @@ export class MainScene extends Phaser.Scene {
     cam.setRoundPixels(true);
 
     this.boss = new BossArena(this, this.knight, { dev: !!this.opts.dev });
+    this.juice = new Juice(this, this.opts.sound ?? new Sound(false));
     this.controls = new KnightInput(this, this.touch);
     this.opts.onReady?.(this);
   }
@@ -54,11 +61,12 @@ export class MainScene extends Phaser.Scene {
     this.backdrop.update(time, delta);
     this.hudT += delta;
     this.hud.update(this.knight.hp, delta); // chip bar: ghost hold/drain, heal climb, shake, low-HP pulse
-    const ms = delta * this.boss.timescale; // dev timescale ([ ]) also scales physics and anims
+    const ms = delta * this.boss.timescale * this.juice.rate; // dev timescale ([ ]) also scales physics and anims
     this.gt += ms;
     this.knight.update(this.controls.read(), ms, { held: this.boss.holding, slow: this.boss.slow });
     this.boss.update(ms);
     this.knight.lateUpdate(ms);
+    this.juice.update(ms);
   }
 
   /** Plain data for the e2e tests. */

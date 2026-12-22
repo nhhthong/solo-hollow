@@ -59,8 +59,8 @@ For multi-step tasks, state a brief plan (Step → verify: check).
 ## 5. Architecture & Code Quality
 
 - **Folder structure:** Follow the existing layout (ADR-0002), assets in `assets/`, tests in `tests/unit` and `tests/e2e`. Keep module boundaries cohesive.
-  - Pure (no Phaser, unit-tested with Vitest): `src/logic.js` (knight rules and config), `src/swing.js`, `src/hpbar.js`, and in `src/boss/`: `bossLogic.js`, `sim.js`, `fight.js`, `mechanics/`, `defs/`, `art/`.
-  - Phaser: `src/scene.js` wires `knight.js`, `input.js`, `hud.js`, `backdrop.js`; boss fights are drawn in `src/boss/view/`; bootstrap and HTML menu in `src/main.js`.
+  - Pure (no Phaser, unit-tested with Vitest): `src/logic.js` (knight rules and config), `src/swing.js`, `src/hpbar.js`, `src/trophies.js`, `src/progress.js` (the save), `src/lang.js` (every text, English first), and in `src/boss/`: `bossLogic.js`, `sim.js`, `fight.js`, `mechanics/`, `defs/`, `art/`.
+  - Phaser: `src/scene.js` wires `knight.js`, `input.js`, `hud.js`, `backdrop.js`, `juice.js` (game feel, from the scene's `cue` events), `fx.js`; boss fights are drawn in `src/boss/view/`; bootstrap in `src/main.js`; the HTML around the canvas in `src/menu.js`, `src/pad.js`, `src/style.css`; first fight `src/tutorial.js`; sound `src/sound.js`.
   - A new boss mechanic goes in `src/boss/mechanics/` and registers itself; don't add boss names to `fight.js` or `view/arena.js`.
 - **SOLID & DRY:** Keep each module single-responsibility, depend on narrow interfaces at real boundaries (e.g., input sources, enemy/boss behaviours), and extract shared helpers instead of duplicating logic.
 - **Design patterns when warranted:** Use idiomatic patterns (e.g., Strategy for boss attack patterns, a state machine for character and boss states) only when they clarify real variation — never violate §2 (Simplicity First) with speculative boilerplate.

@@ -47,3 +47,15 @@ _Avoid_: choáng của người chơi
 **Nhát**:
 Một lần chém trúng của người chơi, 10 sát thương; máu boss ghi bằng số nhát N.
 _Avoid_: hit point, đòn (dành cho boss)
+
+**Đỡ hoàn hảo** (perfect block):
+Đòn đỡ được trúng vào lúc khiên đang giơ lên (`blockIn`) sau khi khiên đã nghỉ đủ lâu: không mất máu, hồi thủ, mở phản đòn.
+_Avoid_: parry, né hoàn hảo
+
+**Phản đòn** (riposte):
+Nhát trúng đầu tiên trong 2 s sau một lần đỡ hoàn hảo, sát thương gấp ba.
+_Avoid_: counter (đã dùng cho đòn đỡ-phản của boss)
+
+**Chiến lợi phẩm** (trophy):
+Thứ boss để lại khi bị hạ lần đầu; hiệp sĩ mang một cái mỗi lúc, mỗi cái đổi một luật.
+_Avoid_: charm, bùa, vật phẩm

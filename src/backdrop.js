@@ -2,13 +2,17 @@
 import { CONFIG, LAYERS, ARENA_LAYERS, layersFor } from './logic.js';
 
 const W = CONFIG.width, H = CONFIG.height;
-const D = { fogFar: 1, fogNear: 4.5, embers: 7, bokeh: 19, glow: 21, vignette: 22 }; // the layers' own depths: LAYERS
+const D = { fogFar: 1, fogNear: 4.5, embers: 7, bokeh: 19, glow: 21 }; // the layers' own depths: LAYERS
 const CORAL = 0xff7f50;
 
 export class Backdrop {
   static preload(scene) {
     for (const l of LAYERS) scene.load.image(l.key, l.file);
-    for (const arena of Object.values(ARENA_LAYERS)) for (const l of Object.values(arena)) if (l.tex) scene.load.image(l.tex, l.file);
+  }
+
+  /** Queue boss `id`'s own arena art, unless it is there already. */
+  static queue(scene, id) {
+    for (const l of Object.values(ARENA_LAYERS[id] ?? {})) if (!scene.textures.exists(l.tex)) scene.load.image(l.tex, l.file);
   }
 
   constructor(scene) {
@@ -50,18 +54,26 @@ export class Backdrop {
     grd.addColorStop(0.85, 'rgba(255,170,120,0.45)');
     grd.addColorStop(1, 'rgba(255,140,90,0)');
     c.fillStyle = grd; c.fillRect(0, 0, 96, 96); bokeh.refresh();
+  }
 
-    // Vignette: darkens the corners to pull the eye to the knight.
-    const vw = W / 4, vh = H / 4;
-    const vig = this.scene.textures.createCanvas('vignette', vw, vh);
-    c = vig.context; grd = c.createRadialGradient(vw / 2, vh / 2 + 6, vh / 3, vw / 2, vh / 2, vw * 0.62);
+  /** Paint the vignette (darker corners pull the eye to the knight) into a frame texture: a layer of its own costs a full-screen pass. */
+  bakeVignette(key) {
+    const { textures } = this.scene, cv = document.createElement('canvas'), c = cv.getContext('2d');
+    cv.width = W; cv.height = H;
+    c.drawImage(textures.get(key).getSourceImage(), 0, 0, W, H);
+    const grd = c.createRadialGradient(W / 2, H / 2 + 24, H / 3, W / 2, H / 2, W * 0.62);
     grd.addColorStop(0, 'rgba(8,5,20,0)');
     grd.addColorStop(1, 'rgba(8,5,20,0.6)');
-    c.fillStyle = grd; c.fillRect(0, 0, vw, vh); vig.refresh();
+    c.fillStyle = grd; c.fillRect(0, 0, W, H);
+    textures.remove(key);
+    textures.addCanvas(key, cv);
+    this.baked.add(key);
   }
 
   buildParallax() {
     this.layers = {};
+    this.baked = new Set(); // frame textures with the vignette in them
+    this.bakeVignette('frame');
     for (const l of LAYERS) {
       const parts = [];
       for (let i = 0; i < l.copies; i++) {
@@ -84,6 +96,7 @@ export class Backdrop {
     if (key === this.arena) return;
     this.arena = key;
     for (const l of layersFor(key)) {
+      if (l.key === 'frame' && !this.baked.has(l.tex)) this.bakeVignette(l.tex);
       for (const img of this.layers[l.key]) {
         img.setTexture(l.tex).setPosition(img.x, l.y).setDisplaySize(l.width, l.height).setTint(l.tint);
       }
@@ -118,6 +131,8 @@ export class Backdrop {
       tint: [0xffa070, CORAL, 0xffc890], frequency: 650, blendMode: 'ADD',
     }).setScrollFactor(0).setDepth(D.bokeh);
 
+    this.slowFor = 0;    // ms the game has run under 40 fps
+    this.calm = false;   // fewer effects, for a slow device
     this.wind = 0;
     this.windSeed = Math.random() * 1000;
 
@@ -127,12 +142,21 @@ export class Backdrop {
       this.scene.tweens.add({ targets: glow, alpha: 0.18, scale: 12.5, duration: 900 + i * 230,
         yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     });
+  }
 
-    this.scene.add.image(0, 0, 'vignette').setOrigin(0).setDisplaySize(W, H)
-      .setScrollFactor(0).setDepth(D.vignette);
+  /** A device that stays under 40 fps for 3 s loses the effects that cost the most: near fog, bokeh, most embers. */
+  watchSpeed(delta) {
+    if (this.calm) return;
+    this.slowFor = this.scene.game.loop.actualFps < 40 ? this.slowFor + delta : 0;
+    if (this.slowFor < 3000) return;
+    this.calm = true;
+    this.fogNear.setVisible(false);
+    this.bokeh.stop();
+    this.embers.setFrequency(250);
   }
 
   update(time, delta) {
+    this.watchSpeed(delta);
     const cam = this.scene.cameras.main;
     this.fogFar.tilePositionX = cam.scrollX * 0.35 + time * 0.006;
     this.fogNear.tilePositionX = cam.scrollX * 0.9 + time * 0.015;

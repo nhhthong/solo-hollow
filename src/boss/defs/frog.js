@@ -12,7 +12,7 @@ const plunge = { t: 'fly', to: 'ground', aim: true, speed: 1800, hit: { w: 120, 
 const landing = { t: 'spawn', kind: 'zone', tag: 'landing', at: 'aim', w: 160, h: 18, y: 'floor', harmless: true, skillOnly: true };
 
 export default {
-  id: 'frog', name: 'Vũ Kiếm Lãng Khách', hpHits: 65, contactDmg: 10,
+  id: 'frog', name: 'Frog Ronin', hpHits: 65, contactDmg: 10,
   size: { w: 140, h: 190 }, walk: { speed: 180, stopAt: 260 },
   stagger: { hits: 9, windowMs: 6000, ms: 1500 },
   opener: 'stillStance', afterStagger: 'leapPlunge',

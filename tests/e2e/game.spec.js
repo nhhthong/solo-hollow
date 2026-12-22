@@ -134,6 +134,7 @@ test.describe('Ant Knight', () => {
     expect(hit.fill).toBe(70);
     expect(hit.ghost).toBe(100);                                        // grey part still there
     let h;
+    await page.waitForFunction(() => window.__ak.scene.hud.text.scaleX === 1); // the popping number's brown outline covers this spot
     const c = await pixel(page, 26 + 104 + Math.round(340 * 0.78), 22 + 34 + 15); // inside the lost part, under the HP number
     expect(Math.abs(c[0] - c[2])).toBeLessThan(40);                     // grey/white, not coral
     await until(page, s => s.hpShown === 70 && s.hud.x === 26);        // drained, shake over
@@ -385,6 +386,19 @@ test.describe('touch controls (landscape)', () => {
     expect(st.x + st.width / 2).toBeLessThan(430);         // stick on the left half
     expect(bj.x + bj.width / 2).toBeGreaterThan(430);      // actions on the right half
     expect(errors).toEqual([]);
+  });
+
+  test('the Boss menu fits without scrolling, hides the gamepad and lets go of it', async ({ page }) => {
+    await openGame(page);
+    await page.locator('#bK').dispatchEvent('pointerdown');
+    await until(page, s => s.mode === 'blockHold');
+    await page.locator('#bossBtn').tap();
+    await expect(page.locator('#stick')).toBeHidden();
+    expect(await page.evaluate(() => window.__ak.touch.K)).toBe(false);
+    expect(await page.evaluate(() => { const e = document.getElementById('options'); return e.scrollHeight - e.clientHeight; })).toBe(0);
+    await page.locator('#closePanel').tap();
+    await expect(page.locator('#stick')).toBeVisible();
+    await until(page, s => s.mode === 'idle');
   });
 });
 

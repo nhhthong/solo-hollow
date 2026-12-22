@@ -6,7 +6,14 @@ const phaserJs = readFileSync(require.resolve('phaser/dist/phaser.min.js'));
 
 // Serve Phaser from node_modules (same version as the CDN) and drop web fonts,
 // so tests run offline and deterministically.
-export async function openGame(page, query = '') {
+// save: what the player kept from earlier visits; by default the tutorial is done and the fights are on Hard.
+export async function openGame(page, query = '', save = { difficulty: 'hard', tutorialDone: true }) {
+  await page.addInitScript(v => { if (v) localStorage['ak.save'] ??= v; }, save && JSON.stringify(save));
+  // Without a GPU every pixel is drawn by the CPU: smoothing off gives about 20% more frames.
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function smoothless(type, o) { return get.call(this, type, /webgl/.test(type) ? { ...o, antialias: false } : o); };
+  });
   await page.route('https://cdnjs.cloudflare.com/ajax/libs/phaser/**', r =>
     r.fulfill({ status: 200, contentType: 'text/javascript', body: phaserJs }));
   await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
@@ -14,7 +21,7 @@ export async function openGame(page, query = '') {
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('/index.html' + query);
   await page.waitForFunction(() => window.__ak?.state()?.onGround === true, null, { timeout: 15_000 });
-  await page.locator('#game canvas').click(); // focus for keyboard
+  await page.locator('#game canvas').click({ position: { x: 5, y: 60 } }); // focus for keyboard; away from the title's button
   await settle(page);
   return { errors };
 }
@@ -40,7 +47,7 @@ export const pixel = (page, x, y) => page.evaluate(([x, y]) => {
 
 // Wait until a predicate over the game state is true. Frame-rate independent:
 // headless Chromium renders in software and can run well below 60 fps.
-export function until(page, predicate, arg, timeout = 20000) {
+export function until(page, predicate, arg, timeout = 40000) {
   return page.waitForFunction(([src, a]) => {
     const s = window.__ak.state();
     return s && new Function('s', 'a', `return (${src})(s, a)`)(s, a);
