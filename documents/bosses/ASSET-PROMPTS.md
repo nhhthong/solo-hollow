@@ -470,6 +470,78 @@ Reply "ready" and wait.
 
 Ba boss này đang dùng chung căn phòng mặc định và chơi được. Làm mục này sau cùng.
 
+### Sàn boss 03: Đền Mưa (`shrine`)
+
+Đền bỏ hoang trên núi, đêm mưa. Màu nền xanh xám để ếch xanh rêu và lưỡi kiếm trắng nổi lên. Không vẽ mưa (game tự vẽ) và không dùng ánh cam, vàng, đỏ, tím (trùng màu báo đòn).
+
+Mở chat mới, chọn tỉ lệ **2:1** (hoặc 16:9), đính kèm `assets/bg/back.webp` và `assets/bg/mid.webp`. Dán khối này, rồi từng prompt lớp. Từ lớp 2, đính kèm thêm lớp 1 vừa tạo để giữ màu.
+
+```text
+You will paint 4 separate layers of ONE side-view arena for a dark, hand-drawn 2D game. The game stacks them: far background, middle distance, floor, black foreground. Remember these rules for every image in this chat.
+
+PLACE: an abandoned mountain shrine on a rainy night. Broken wooden gates, leaning bamboo, mossy stone lanterns, wet stone. Lonely and silent.
+
+STYLE
+- Dark hand-drawn ink illustration. Large simple shapes, clear silhouettes, slightly uneven near-black outlines, flat muted tones, depth made by mist. No photo realism, no 3D, no fine texture.
+- Match the line and paint handling of the attached images, but not their buildings or their purple-blue colours.
+- Colours only: night #1B2230, slate blue-grey #2C3848, mist #6F7F8C, dark moss #2F3B2E, a little faded brown-red wood #5E3432.
+- One light: a pale moon behind clouds, #C9D3D6, top centre. All lanterns are unlit.
+- No orange, yellow, purple or bright red light anywhere.
+
+COMPOSITION
+- Wide 2:1 image, straight side view, no tilted ground.
+- The middle half of the picture stays calm, empty and low in contrast: a fight happens there.
+- No characters, animals, rain streaks, text, symbols, border or frame lines.
+- Keep the bottom-right corner plain.
+
+Reply "ready" and wait.
+```
+
+`shrine_back.png` · nền xa, kín ảnh
+
+```text
+Layer 1 of 4, far background. It fills the whole image, no transparent areas. A pale moon behind slow clouds, top centre, its light fading softly into the sky with no hard ring. Below it, 2 or 3 faint mountain ridges with a tiny temple roof on the left ridge and a thin forest of bamboo at both sides. Everything is pale, foggy and very low in contrast. The bottom quarter is only mist.
+```
+
+`shrine_mid.png` · lớp giữa, nền hồng
+
+```text
+Layer 2 of 4, middle distance. Same place and colours as layer 1, darker and clearer.
+- Left third: a tall wooden shrine gate, faded brown-red, one crossbeam broken and hanging, moss on top, two leaning bamboo stems behind it.
+- Right third: the corner of a ruined shrine roof with curled eaves on two posts, and one tall mossy stone lantern, unlit.
+- Centre: only a low broken stone fence and a few steps, no higher than a quarter of the image.
+- Everything stands on one level line at 80% of the height from the top. Below that line and all the rest of the image: flat pure magenta #FF00FF.
+Hard clean edges: no mist, glow or half-transparent parts on this layer. No magenta or pink in the art.
+```
+
+`shrine_floor.png` · sàn, nền hồng
+
+```text
+Layer 3 of 4, the floor the fighters stand on. A solid strip of old wet paving stones across the full width, left edge to right edge.
+- The top edge is one straight, perfectly level line at exactly 80% of the height from the top.
+- Its upper face is a thin band of large flat stones, slate blue-grey, with a thin pale wet edge, a few shallow dark puddles and moss in the cracks.
+- Below: a dark wall of stacked stones and roots, fading to near-black at the bottom edge of the image. Solid all the way down, no holes.
+- Nothing stands on the floor: no grass taller than a pebble, no lanterns, no steps.
+Everything above the line is flat pure magenta #FF00FF. No magenta or pink in the art.
+```
+
+`shrine_frame.png` · khung trước, nền hồng
+
+```text
+Layer 4 of 4, the nearest foreground, almost pure black silhouettes with a very thin blue-grey rim of light.
+- Top: one old wooden roof beam runs straight across the full width, touching the top edge, only 6% of the image height thick.
+- Top left and top right corners: torn rope with ragged paper strips, a few drooping bamboo leaves, reaching down to one third of the height at most.
+- Bottom left and bottom right corners: ferns and bamboo shoots, up to one third of the height.
+- The corner groups cover at most 12% of the width on each side. The whole centre is empty.
+All the rest is flat pure magenta #FF00FF. Hard clean edges. No magenta or pink in the art.
+```
+
+**Bỏ và tạo lại nếu:** mép sàn cong hoặc nghiêng · giữa ảnh có vật cao, sáng · lồng đèn sáng · có mưa · nền hồng loang màu.
+
+Thanh xà ở lớp 4 là chỗ ếch bám khi treo trần (Độc Vũ); trần trong game ở 5,6% chiều cao màn hình.
+
+### Sàn boss 04 và 05
+
 Mỗi sàn 4 ảnh. Dán khối dưới kèm **một** dòng THEME, đính kèm `assets/bg/back.webp` và `assets/bg/mid.webp`, rồi dán 4 prompt lớp.
 
 ```text
@@ -480,7 +552,6 @@ Reply "ready" and wait.
 
 | Boss | THEME |
 |---|---|
-| 03 `rain` | `An abandoned mountain shrine in endless rain: broken wooden gates, leaning bamboo, stone lanterns, wet moss. Colours: blue-grey, dark moss, one dull red. Light: a pale moon behind clouds.` |
 | 04 `nest` | `The inside of a giant abandoned paper wasp nest: layered paper walls, rows of dark hexagon cells, hanging torn sheets. Colours: grey-beige, brown-black, a little dull amber. Light: weak amber light from a hole high in the wall.` |
 | 05 `grove` | `A dead forest at night: huge hollow trunks, curled ferns, empty glass lanterns hanging from the branches. Colours: near-black brown, cold dark teal, a trace of yellow-green. Light: a very weak, cold glow far away.` |
 
